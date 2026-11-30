@@ -325,6 +325,11 @@ export function orders(root, files) {
       }
     };
     const sketch = json("sketch.json");
+    // its pull requests, as the master wrote them (the pages read no GitHub without a token): number, kind, state, head
+    const pullsRaw = json("pulls.json");
+    const pulls = (Array.isArray(pullsRaw) ? pullsRaw : [])
+      .filter((p) => p && Number.isInteger(p.n) && p.n > 0)
+      .map((p) => ({ n: p.n, kind: /^(sketch|build|fix|found)$/.test(p.kind ?? "") ? p.kind : null, state: /^(draft|open|merged|closed)$/.test(p.state ?? "") ? p.state : null, head: /^[0-9a-f]{7,40}$/.test(p.head ?? "") ? p.head : null }));
     const words = read(join(root, "brain", "orders", String(n), "sketch.md"));
     // its title: the first heading of sketch.md, without a «(round N)» at its end
     const heading = titleOf(words, "").replace(/\s*\(round \d+\)\s*$/, "").trim();
@@ -356,6 +361,7 @@ export function orders(root, files) {
       pages: own.filter((f) => SAVED_PAGE.test(f)).map((f) => `${dir}${f}`),
       words,
       pictures,
+      pulls,
     };
   });
 }

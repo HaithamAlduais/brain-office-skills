@@ -862,7 +862,8 @@
       back: link("/orders"),
       wide: true,
       body: `<section class="hero"><span class="eyebrow">${mono(`#${o.n}`)} ${stage ? label(stage) : ""} · ${esc(o.kind ?? "")} · ${esc(t("roundN", { n: o.round }))}${o.base ? ` · ${esc(t("drawnOn"))} ${mono(o.base.slice(0, 7))}` : ""} · ${esc(count(o.version, "versionOne", "versionMany"))}</span><h2 dir="auto">${esc(orderTitle(o, tasks))}</h2>
-          <div class="actions">${SITE.repo ? ext(gh(`issues/${o.n}`), esc(t("onGitHub")), "btn") : ""}${a(link("/map", { order: o.n }), esc(t("onTheMap")), "btn")}</div></section>
+          <div class="actions">${SITE.repo ? ext(gh(`issues/${o.n}`), esc(t("onGitHub")), "btn") : ""}${a(link("/map", { order: o.n }), esc(t("onTheMap")), "btn")}</div>
+          ${(o.pulls ?? []).length ? `<p class="note">${esc(t("pullRequests"))}: ${(o.pulls ?? []).map((p) => { const words = [`#${p.n}`, p.kind ? t(`pull_${p.kind}`) : "", p.state ? t(`pullState_${p.state}`) : ""].filter(Boolean).join(" · "); const text = `${esc(words)}${p.head ? ` ${mono(p.head.slice(0, 7))}` : ""}`; return SITE.repo ? ext(gh(`pull/${p.n}`), text) : text; }).join(" · ")}</p>` : ""}</section>
         ${stage === "ready" ? twoButtons(o.n, o.version > 1 ? v : null) : `<p class="note">${esc(stage ? t("waitsFor", { stage: t(`stage_${stage}`) }) : tasks ? t("stageOnIssue") : t("sayAcceptInChat", { n: o.n }))}</p>`}
         <div class="ctrls">
           ${group("screen", "gScreen", ids.map((id) => [id, auto(screenTitle(sk.find((y) => (y.id ?? y.screen) === id)?.title, id))]), screen)}

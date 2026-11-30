@@ -29,6 +29,7 @@ cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.2.8
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
+- **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**` to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
 - **Never edit the bundle in the product.** A newer bundle comes as a newer version of this skill; the product takes it by a pull request that changes `brain-ui/` only. Say the old and new `VERSION`.
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.

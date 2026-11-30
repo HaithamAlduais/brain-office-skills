@@ -2,44 +2,50 @@
 
 Read by the master (SKILL.md) when the project has no Brain yet: the questions, the `brain/` folder, one draft pull request, and the closing check.
 
-## 2. Questions first: only what the project cannot tell you
+## 2. Read first, decide, and ask at most three things
 
-First read, and never ask, what is already there:
+Read, and never ask, what is already there. Keep your own scratch files (label lists, titles, bodies) in `.git/office/`, never in the project's tree:
 
 ```sh
+mkdir -p "$(git rev-parse --git-dir)/office"
 git rev-parse --show-toplevel                 # the project's root; run every step from here
 git remote get-url origin                     # must be on GitHub: owner/name
 gh auth status                                # signed in, with write access
 gh repo view --json nameWithOwner,defaultBranchRef,hasIssuesEnabled,visibility
 git ls-remote --heads origin                  # the branches that exist
+gh api 'repos/<R>/actions/runs?per_page=5' --jq '.total_count, (.workflow_runs[] | [.name,.status,.conclusion] | @tsv)'   # can Actions run? (github.md, 3.11)
+gh api repos/<R>/collaborators --jq '.[].login'   # the people
 ls; cat package.json 2>/dev/null | head -40   # is there an app? which framework?
 git ls-files | head -200                      # how big, which folders
 ```
 
-Decide **an existing app or a new one**:
-- It is an **existing app** when the repository holds code beyond papers (a `package.json` with a framework, an `app/` or `src/` folder, pages, routes).
-- It is a **new app** when it holds only papers, or nothing.
-- Say which you read, in one line.
+Then **decide everything you can from what you read**, and show it to the person as **one table they may correct afterwards**: «I decided these from the project; say a number to change one.» A row says the decision and where it was read («read from: package.json»), or «my default» where nothing said it.
 
-Then ask **only** what you could not read, in one message, numbered, each with your recommended answer worded so «yes» accepts it:
+| # | Decision | Default when nothing in the project says it |
+|---|---|---|
+| 1 | an existing app or a new one | existing when the repository holds code beyond papers (a `package.json` with a framework, an `app/` or `src/` folder, pages, routes) |
+| 2 | the test branch | an existing `test`, `develop`, `dev` or `staging`; else `test`, made from the live branch |
+| 3 | the live branch | the current default branch when it is `main` or `master` |
+| 4 | the default branch becomes the test branch | yes |
+| 5 | the test site | read from the README, a `vercel.json`, a deploy workflow or the hosting's settings; else «none yet: the product built and started locally stands in for it» |
+| 6 | the app's folder | the one app; in a repository of several, the one with the most screens |
+| 7 | the test sign-in | none, when the code has no sign-in; else ask its **name** (row 7 then becomes a question) |
+| 8 | the roles | read from the permission code; with none, one role that every user has |
+| 9 | the journeys | one per screen the router has, in the order a person reaches them |
+| 10 | languages and direction | read from the pages' `lang` and their words |
+| 11 | the people and the owner | the collaborators; the owner is the repository's owner |
+| 12 | the time zone | UTC until a date matters |
+| 13 | rules not in the code, what must never break, keys, goals | none yet, written as «none yet» |
+| 14 | out of bounds | the live branch, the live site, the live database, payments, real users' messages |
+| 15 | clean up first, or straight on | straight on for a young repository, clean up first for an old one |
+| 16 | branch protection | the clicks are said (github.md, 3.1), not set |
+| 17 | the Brain's pull request | merged into the test branch on the person's yes, given in their answer to this table (the first sketch is cut from it) |
 
-1. **An existing app or a new one?** Ask only if the files left it unclear.
-2. **The test branch:** the branch where everything lands, the next version.
-   - Recommended: `test`.
-   - If a branch named `test`, `develop`, `dev` or `staging` exists, recommend that one.
-3. **The live branch:** the branch real users get.
-   - Recommended: the current default branch if it is `main` or `master`.
-4. **The test site:** the address where the test branch is served.
-   - Recommended: read it from the README, a `vercel.json`, a deploy workflow or the hosting's settings, and say where you read it.
-   - If there is none, recommend: «none yet: the product built and started locally stands in for it».
-5. **The app's folder:** only when the repository holds several apps (a monorepo). Name the one whose screens the Brain maps.
-6. **The test site's sign-in:** how a session signs in as each role on the test site without a mail code. Ask only for an existing app.
-   - Ask for its **name**, never its value: for example «a test sign-in at `/test-sign-in` with a token named `X` in a file named `Y`».
-   - If there is none, record «no test sign-in yet».
+**Ask only what is a guess every way**, at most three questions, each with your recommended answer worded so «yes» accepts it. Usually these are the test site when none is found and the person may have one, and the test sign-in when the code has one. Put the order's own questions (SKILL.md, section 5, step 1) in **the same message**, so the person answers once.
 
-**Check:** you can state, in one line each, the project, an existing or new app, the test branch, the live branch, the test site (or «none yet»), the app's folder, and the test sign-in (or «none yet»).
+**Check:** you can state, in one line each, every row of the table.
 
-Keep these answers in `brain/office.json` (section 4 below) as soon as `brain/` exists.
+Keep the decisions in `brain/office.json` (section 4 below), and the rest in the files 4.1 names, each marked how it is known.
 
 ---
 
@@ -64,8 +70,8 @@ Work on one branch, cut from the test branch:
 |---|---|---|---|
 | `brain/AGENTS.md` | the instructions every chat reads first (4.2, full text) | the text below, filled | stage 0, filled as far as known |
 | `brain/office.json` | `{"about": "...", "repo": "<R>", "testBranch": "<test>", "testSite": "<address or empty>", "app": "<the app's folder, or . >"}` | section 2's answers | stage 0 |
-| `brain/goals.md` | each goal a `## <title>` heading. Under it: its milestones by exact GitHub title, its purpose, «Met when:» (a result plainly met or not), budget, out of bounds, whether it can be undone | ask the person (4.4 below question 9) | stage 0: the first goal is the idea's **Success** number and its date |
-| `brain/roles.ts` (TypeScript projects) or `brain/roles.json` | the roles as data the app can import: `export const roles = [{ id: "<role>", label: { en: "…", ar: "…" }, home: "/<screen>" }] as const;`. JSON form: `{"roles":[…]}`. The order is the map's column order. Never list `public` or `no-role`: they are pseudo-roles | the permission code (middleware, guards, policies, the role enum in the schema) | stage 2 |
+| `brain/goals.md` | each goal a `## <title>` heading. Under it: its milestones by exact GitHub title, its purpose, «Met when:» (a result plainly met or not), budget, out of bounds, whether it can be undone | decided in section 2's table, row 13 | stage 0: the first goal is the idea's **Success** number and its date |
+| `brain/roles.ts` (TypeScript projects) or `brain/roles.json` — the bundle's generator does not read this file by itself: until a reader `brain/readers/roles.mjs` returns the roles, the map shows every screen as `public`, and the closing check says so | the roles as data the app can import: `export const roles = [{ id: "<role>", label: { en: "…", ar: "…" }, home: "/<screen>" }] as const;`. JSON form: `{"roles":[…]}`. The order is the map's column order. Never list `public` or `no-role`: they are pseudo-roles | the permission code (middleware, guards, policies, the role enum in the schema) | stage 2 |
 | `brain/map.json` | the screens, arrows, journeys, features, tables. **Generated, never edited by hand.** First field: `"$generated": "GENERATED by brain generate from the router and brain/journeys.md. Do not edit; run it again."` | `node brain-ui/brain.mjs generate` (pages.md) | stage 4, from the first-screens record |
 | `brain/journeys.md` | the journeys step by step, and the arrows that are meant (format below) | ask for the three most important journeys; read each step's screen, button words and feature from the code | stage 2 |
 | `brain/rules.md` | one row per business rule: `\| # \| The rule \| Its code \| Its own test \|`. A rule is kept by the back end, never by a page | the permission code and the database's checks; ask for the rules the code cannot show | stage 2 |
@@ -134,7 +140,7 @@ Write this text, replacing:
 - the two bracketed lines with one line about the product and its roles.
 
 It must stay under 200 lines:
-- **No HTML comment in it,** and no line that reads as an order to the model about itself. Some apps drop such lines as injected text.
+- **No HTML comment in it other than the office's own markers, written as the text below gives them,** and no line that reads as an order to the model about itself. Some apps drop such lines as injected text.
 - **No task list in it:** tasks are read fresh from GitHub.
 
 ```markdown
@@ -273,6 +279,7 @@ The person's own lines go below this line and are never rewritten.
 |---|---|
 | `sketch.md` | the order in words (form below); always there |
 | `sketch.json` | what the sketch draws (form below) |
+| `pulls.json` | the order's pull requests, written by the master: `[{"n": 3, "kind": "sketch", "state": "open", "head": "<sha>"}]`; the order's `/brain` page lists them with their links (bundle 0.2.9) |
 | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png` | the pictures. `screenId` is the real screen's id from `brain/map.json`; `before` is today, `after` the change. Sizes 390×844 and 1280×900 |
 | `<screenId>.after.html` | for a change on an existing screen: the real page saved and changed (the saved-page rule, pages.md, 5.6) |
 | `v1/`, `v2/`, `v3/` | only when the order leaves a real choice. Each holds its own pictures; `sketch.md` and `sketch.json` stay at the root and describe all |
@@ -366,7 +373,7 @@ When `final` differs from `requested`, `known` is `unproven`, and `notProven` sa
 4. **`db.md`** from the schema: every table and column, with a line of why.
 5. **`design.md`** from the shared UI folder and the root style's tokens.
 6. **`structure.md`** from the folders and imports as they are. Mark what looks like an accident.
-7. **Ask what the code cannot answer,** in one round where you can, numbered, each with your recommended answer:
+7. **What the code cannot answer** is already decided in section 2's table (rows 8 to 15), from the project and its defaults. Ask none of these; the person corrects the table if they want. The list, for the files of step 8:
    1. who uses it and for what;
    2. the three most important journeys;
    3. rules not in the code;
@@ -444,7 +451,7 @@ A stage opens only when the one before holds. Each record is a file in `brain/fo
 
 ---
 
-## the closing check below. The closing check: run it, and show the person the table
+## 7. The closing check: run it, and show the person the table
 
 Run each line. Write the result into the table **as you saw it**: never «done» for what you did not run or open.
 
@@ -459,6 +466,13 @@ git diff --raw origin/<test>...HEAD | grep -c 120000                            
 gh pr view <pr> --repo <R> --json state,isDraft,headRefOid                       # the pull request
 curl -s -o /dev/null -w '%{http_code}\n' <test site>/brain/version.json          # 200 after the merge (with the host's bypass where needed)
 curl -s -o /dev/null -w '%{http_code}\n' <live site>/brain                       # 404
+```
+
+For every pull request the office opened, check both links, and say any that lacks one:
+
+```sh
+gh pr list --repo <R> --state all --search 'in:body brain/orders' --json number,body --jq '.[] | [.number, (.body|test("#[0-9]+")), (.body|test("brain/orders/[0-9]+"))] | @tsv'
+for f in brain/orders/*/pulls.json; do node -e 'console.log(process.argv[1], JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).map(p=>p.n).join(","))' "$f"; done
 ```
 
 Show the person one table, then one line of what is theirs to do:

@@ -290,7 +290,16 @@
     "sql": "Its SQL",
     "writes": "Writes",
     "reads": "Reads",
-    "calls": "Calls"
+    "calls": "Calls",
+    "pullRequests": "Pull requests",
+    "pull_sketch": "sketch",
+    "pull_build": "build",
+    "pull_fix": "fix",
+    "pull_found": "founding",
+    "pullState_draft": "draft",
+    "pullState_open": "open",
+    "pullState_merged": "merged",
+    "pullState_closed": "closed"
   },
   "ar": {
     "lang_en": "English",
@@ -583,6 +592,15 @@
     "sql": "كود SQL",
     "writes": "يكتب",
     "reads": "يقرأ",
-    "calls": "يستدعي"
+    "calls": "يستدعي",
+    "pullRequests": "طلبات الدمج",
+    "pull_sketch": "الرسم",
+    "pull_build": "البناء",
+    "pull_fix": "الإصلاح",
+    "pull_found": "التأسيس",
+    "pullState_draft": "مسودة",
+    "pullState_open": "مفتوح",
+    "pullState_merged": "مدموج",
+    "pullState_closed": "مغلق"
   }
 }

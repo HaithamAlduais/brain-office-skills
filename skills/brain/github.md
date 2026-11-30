@@ -15,7 +15,7 @@ Below, `<R>` is `owner/name`, `<test>` is the test branch and `<live>` is the li
    ```sh
    gh repo edit <R> --default-branch <test>
    ```
-   Ask first if the default is something else today. The team's habits change: a pull request opened by habit now aims at `test`.
+   It is row 4 of the decisions table (setup-brain.md, section 2): say it there, and do it unless the person corrects it. The team's habits change: a pull request opened by habit now aims at `test`.
 3. **Switch issues on** if they are off: `gh repo edit <R> --enable-issues`.
 4. **Protection, in words the person clicks.** A session may lack the admin right, so tell the person these clicks: *Settings → Branches → Add branch ruleset* (or *Add rule*). Give them the text below as it stands:
    - **`<test>`:** «Require a pull request before merging» on; «Block force pushes» on; «Restrict deletions» on. Leave «Require status checks» **off** unless checks really run on GitHub (lessons.md, «No checks ran here»).
@@ -40,7 +40,7 @@ Below, `<R>` is `owner/name`, `<test>` is the test branch and `<live>` is the li
 
 ### 3.2 The labels: every one, its exact name, colour and description
 
-Write this table to a file `labels.tsv`, **tab-separated, no header**. Type it exactly:
+Write this table to a file `.git/office/labels.tsv` (scratch files never go in the project's tree), **tab-separated, no header**. Type it exactly:
 
 ```
 office	5319e7	An order the office manages
@@ -362,11 +362,12 @@ Where no check runs on GitHub, «checks are green» means:
 
 Every pull request the office opens shows on its order, and the order shows it. Use the API: it works where `gh pr edit` fails on some `gh` versions. `<pr>` is the pull request's number, which is also its issue number.
 
-1. **The link.** The body holds `Refs #<n>` for a sketch, `Closes #<n>` for a build or a fix, so GitHub's «Development» panel on the order shows it, and a build's merge closes the order. Read it back: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<name>"){issue(number:<n>){closedByPullRequestsReferences(first:5){nodes{number}}}}}'` lists a build's pull request; a sketch's shows in the order's timeline.
-2. **The labels:** `gh api repos/<R>/issues/<pr>/labels -f 'labels[]=office' -f 'labels[]=kind:<kind>'`.
-3. **The milestone**, when the order has one: read its number with `gh api repos/<R>/issues/<n> --jq .milestone.number`, then `gh api -X PATCH repos/<R>/issues/<pr> -F milestone=<number>`.
-4. **The assignee**, when the repository has more than one person (`gh api repos/<R>/collaborators --jq length` is above 1; if that read is refused, ask the person once): `gh api repos/<R>/issues/<pr>/assignees -f 'assignees[]=<the person's login>'`.
-5. **The reviewer:** the person who must look, where that login is not the pull request's author (GitHub refuses an author as their own reviewer): `gh api repos/<R>/pulls/<pr>/requested_reviewers -f 'reviewers[]=<login>'`. Where they are the author, write `@<login>` in the order's status comment instead.
+1. **The Brain link, both ways.** The body names the order's Brain link, `<test site>/brain/orders/<n>` (or the folder `brain/orders/<n>/` where no test site exists), and the order's `brain/orders/<n>/pulls.json` names the pull request (SKILL.md, section 6).
+2. **The link to the issue.** The body holds `Refs #<n>` for a sketch, `Closes #<n>` for a build or a fix, so GitHub's «Development» panel on the order shows it, and a build's merge closes the order. Read it back: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<name>"){issue(number:<n>){closedByPullRequestsReferences(first:5){nodes{number}}}}}'` lists a build's pull request; a sketch's shows in the order's timeline.
+3. **The labels:** `gh api repos/<R>/issues/<pr>/labels -f 'labels[]=office' -f 'labels[]=kind:<kind>'`.
+4. **The milestone**, when the order has one: read its number with `gh api repos/<R>/issues/<n> --jq .milestone.number`, then `gh api -X PATCH repos/<R>/issues/<pr> -F milestone=<number>`.
+5. **The assignee**, when the repository has more than one person (`gh api repos/<R>/collaborators --jq length` is above 1; if that read is refused, ask the person once): `gh api repos/<R>/issues/<pr>/assignees -f 'assignees[]=<the person's login>'`.
+6. **The reviewer:** the person who must look, where that login is not the pull request's author (GitHub refuses an author as their own reviewer): `gh api repos/<R>/pulls/<pr>/requested_reviewers -f 'reviewers[]=<login>'`. Where they are the author, write `@<login>` in the order's status comment instead.
 
 ### 3.9 The order's status comment, kept current
 
@@ -378,6 +379,7 @@ One comment per order, made at the order's first step and **edited** at every st
 Stage: <not-ready | ready | accepted | on-test> · <one line: where it stands>
 The sketch: <test site>/brain/orders/<n>
 Pull requests: #<sketch pr> sketch (<open | merged>) · #<build pr> build (<open | merged>)
+In the Brain: <test site>/brain/orders/<n> (no test site: brain/orders/<n>/ in the repository)
 Waits for: <who, and for what> · or: nothing
 ```
 
@@ -389,7 +391,7 @@ gh api repos/<R>/issues/<n>/comments --paginate --jq '.[] | select(.body|startsw
 
 ### 3.10 A repository with its own ground
 
-A team may already keep its own cards as issues, with labels of its own (`state:ready`, `type:C`, `who:p3` …):
+A team may already keep its own cards as issues, with labels of its own (`status:todo`, `area:web`, `team:a` …):
 - **You touch only issues labelled `office`.** You never label, comment on, assign, close or move any other issue, and you never read one into an order unless the person names it.
 - **You never rename, recolour or delete a label you did not make.** Your labels are made beside theirs (3.2). Where a name is already theirs with another meaning (`accepted`, `now`), you keep theirs and read it only on issues labelled `office`.
 - **Say it once, in one line:** «This repository has its own cards and labels; the office touches only issues labelled `office`.»

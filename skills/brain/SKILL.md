@@ -56,16 +56,17 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    test -f brain/AGENTS.md && echo "Brain: yes" || echo "Brain: no"
    gh label list --limit 300 --json name --jq '.[].name' | grep -c -x -E 'office|not-ready|ready|accepted|on-test|needs-human'
    ```
+   The last line counts the office's main labels: 6 means they are there; fewer means `github.md`, 3.2 makes the rest.
    No GitHub remote, or `gh` not signed in: say which, and stop until the person mends it.
 2. **No Brain yet:**
    1. Say it in one line: «This project has no Brain yet: I build it first, then do your order.»
-   2. Ask only what the project cannot tell you, in one message: an existing app or a new one; the test branch and the live branch; where the test site is. Read `setup-brain.md` section 2 for how to read the rest first.
+   2. Read the project and **decide** everything it lets you decide (`setup-brain.md`, section 2): show the decisions as one table the person can correct, and ask at most three questions, only where every way forward is a guess. Put the order's own questions in the same message, so the person answers once. Their answer also says yes to merging the Brain's pull request.
    3. Then build it, in this order:
       - **GitHub:** `github.md`, sections 3.1 to 3.3, plus «A repository with its own ground» and «When GitHub Actions cannot run» there;
       - **the `brain/` folder:** `setup-brain.md`, section 4;
       - **the pages:** `pages.md`;
       - **one draft pull request:** `setup-brain.md`, 5.7.
-   4. Merge it on the person's yes, because the first sketch is cut from the test branch.
+   4. Merge it on the yes they gave with their answers (or ask once, if they did not), because the first sketch is cut from the test branch.
    5. Show the closing check (`setup-brain.md`, section 7).
    6. **Then go on with their order in the same sitting.**
 3. **Brain there:** go straight to the order (section 5).
@@ -104,7 +105,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    2. Start the **sketcher** worker. The sketch's form is `setup-brain.md`, 4.3.
    3. **Pictures only on made-up data.** Reason: real names and figures leak into every sketch that copies a picture.
    4. Read its hand-back, and check that its files are only under `brain/orders/<n>/` and add no link (`git diff --raw` shows no mode `120000`).
-   5. Push, and open a draft pull request into `<test>` with `Refs #<n>`.
+   5. Add `brain/orders/<n>/pulls.json` (section 6), push, and open a draft pull request into `<test>` with `Refs #<n>` and the order's Brain link; then write its number and head into `pulls.json` and push again.
    6. Write `<!-- office:sketch round=<N> -->`.
 3. **Fresh eyes.**
    1. Start the **eyes** worker, in a new context.
@@ -118,7 +119,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    2. Start the **builder** worker on the accepted version.
    3. **The database first:** code never goes live, or onto a shared test site, before its database change. Two builders in parallel never give two database changes the same version.
    4. Read its hand-back.
-   5. Push, and open the pull request with `Closes #<n>`.
+   5. Push, and open the pull request with `Closes #<n>` and the order's Brain link; add it to `brain/orders/<n>/pulls.json` on the build's branch, and push again.
    6. Write `<!-- office:build round=<N> -->`.
 6. **Check (3.5 F).**
    1. Start the **checker** worker, in a fresh context, never the builder's.
@@ -143,6 +144,10 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
 
 ## 6. GitHub done properly, on every order
 
+- **Every pull request carries its order's Brain link, and the order's page carries its pull requests:**
+  - the body of each pull request names, beside `Refs #<n>` or `Closes #<n>`, the order's Brain link `<test site>/brain/orders/<n>`, or, with no test site, the folder's path in the repository, `brain/orders/<n>/`;
+  - the master writes `brain/orders/<n>/pulls.json` (`[{"n": <pr>, "kind": "sketch|build|fix", "state": "draft|open|merged|closed", "head": "<sha>"}]`) and commits it with the sketch, then with the build, so the order's `/brain` page lists each pull request with its link, its state and its head (bundle 0.2.9; the page reads no GitHub by itself);
+  - the status comment lists both.
 - **Every pull request you open is linked to its order:**
   - the body holds `Closes #<n>` for a build, or `Refs #<n>` for a sketch, so the order's «Development» panel shows it;
   - it carries the labels `office` and the order's kind;
@@ -189,4 +194,7 @@ Show this table, recommend «work now» to begin, and set up whichever the perso
 
 ## 10. What is proven and what is not
 
-The README of this skill's repository says what a real run showed, and what is still unrun. Say the unrun parts to the person before relying on them, and try a first order on a scratch project.
+Say these to the person before relying on the skill, and try a first order on a scratch project:
+- **A real run** (Claude Code, a fresh master session with separate workers, on a scratch Next.js project) built the Brain from nothing and took one order through sketch and fresh eyes. Its faults are mended in this version; the rest of that run is in progress.
+- **Unrun:** a whole order in Codex; the Hermes office with a real model; a hosted test site (the run used the product built and started locally).
+- **The page bundle** has served real pages on one product's own test site.
