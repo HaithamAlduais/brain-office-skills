@@ -24,6 +24,12 @@ For the person, in plain words, from the test branch's commits since the last re
 - every change that touches money, a price, a reward, permissions, sign-in or real users' messages;
 - anything on test that is **not** meant to go live yet. Name it, and ask whether to hold the release or hold that change back.
 
+## 2b. Prove the whole release before anything live is touched
+
+- **One combined build of everything going out,** at the test branch's head, with the product's own checks, run here. A failure is «not ours» only when the same test fails by name on the live branch too.
+- **A dry run of every database change** against a copy or the product's own dry-run command, in the order it will run on live.
+- Say both results to the person in the list of section 2.
+
 ## 3. Write the way back before anything live is touched
 
 One short file, `brain/releases/<YYYY-MM-DD>.md`, written and shown to the person before the release. It holds:

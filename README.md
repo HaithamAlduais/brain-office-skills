@@ -8,7 +8,7 @@ One skill for an AI coding session (Claude Code, Codex, or any app that reads `S
 npx skills add HaithamAlduais/brain-office-skills
 ```
 
-This installs the skill `brain` into the current project, with its parts beside it.
+This installs the skill `brain` into the current project, with its parts beside it. Run the same line again to update it. **If you installed the earlier two skills, remove the old `office` skill** (`.claude/skills/office` or `.agents/skills/office`): it is now part of `brain`.
 
 ## What a session does with it
 
@@ -58,7 +58,7 @@ A team's own issues and labels are never touched: the office works only on issue
 
 - **One real run, not done yet in this version.** This section is filled in after the real run of the unified skill.
 - **The Hermes plugin has never run on a real Hermes with a real model.** It was tested against stand-ins of `gh` and `hermes`; its tests are not published here.
-- **In Codex,** a person ran the earlier office skill as far as five role profiles launching. A whole order in Codex is unrun.
+- **In Codex,** a person ran the master way on their own product: the role profiles launched, and one order went from its sketch through an independent review to a merge. The lessons of that hour are in `lessons.md`.
 - **The page bundle** (version 0.2.8) has served real pages on the author's own test site, for one product.
 - **The costs and limits** in `office-background.md` are estimates from list prices, read on 2026-11-29. Check them before relying on them.
 

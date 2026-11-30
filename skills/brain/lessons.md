@@ -44,3 +44,15 @@ The master (SKILL.md) names each one again at the step where it bites.
 - **A full run that was interrupted proves nothing,** and is said so: name what ran, what did not, and run it again whole. Reason: the step that did not run is the one nobody looked at.
 - **A product may build its phone and desktop screens with different code,** so a change seen at one width says nothing about the other. Reason: a button added to the desktop table was missing from the phone list, which another function drew.
 - **Another team's cards and labels are theirs:** the office touches only issues labelled `office` and makes its labels beside theirs. Reason: a team's own way of working breaks quietly when a tool relabels or closes its cards.
+
+## From a person's hour with the master, on a real product
+
+- **Updating is not obvious.** The spine carries its version and date; the master says which version it reads and how to get the newest, and never claims to have re-read a file it did not open. Reason: the person had to ask twice for the skill to be read again.
+- **Every later word is asked for at the start, in one message.** Reason: the master worked for over half an hour and only then stopped to wait for two approvals it could have asked for at once.
+- **An order «to the live branch» is not the yes for each merge.** Reason: a broad order read as approval merges what the person meant to look at first.
+- **What only the person can do is listed apart, early, with the exact step,** and a paid feature stays behind its switch until it is done. Reason: a refund in a provider's test mode and one real metered call were left until the end and held the release.
+- **A tool that refuses is said in one line, with the person's two clicks, and the work goes on;** never another way into an account. Reason: a browser tool would not read a provider's balance page, and anything cleverer would be a way around the person's own sign-in.
+- **A failure is «not ours» only when shown on the base, by name.** Reason: five failing tests were proven to fail on the unchanged test branch too, which settled them in a minute instead of an argument.
+- **Before a release: one combined build and a dry run of the database changes.** Reason: changes that pass apart can fail together.
+- **Every sitting ends by writing the state for whoever comes next.** Reason: a later session finished two half-done changes only because another had written where they stood.
+- **«Work now» writes nothing into the product to start;** role notes for a product are optional and go in as a pull request the person reads. Reason: a manual setup wrote role texts and a guide into the product, which the person had not asked for.

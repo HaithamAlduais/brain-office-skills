@@ -5,6 +5,8 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 
 # The Brain and its office
 
+**Version 2026.11.30.** At the start of a sitting, say in one line which version you read and how to get the newest: run the install line again, `npx skills add HaithamAlduais/brain-office-skills`. Never say you re-read a file you did not open. If you find an older skill named `office` beside this one, say so: it is the old half of this skill, and the person removes it (`.claude/skills/office` or `.agents/skills/office`).
+
 This is one skill. **This file is the spine:** read it whole, every time. The long parts sit in files beside it, and this file names each one at the step that needs it. Read that file then, whole. **If your session is compacted, read this file again before you go on.**
 
 | File beside this one | Read it when |
@@ -69,7 +71,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    4. Merge it on the yes they gave with their answers (or ask once, if they did not), because the first sketch is cut from the test branch.
    5. Show the closing check (`setup-brain.md`, section 7).
    6. **Then go on with their order in the same sitting.**
-3. **Brain there:** go straight to the order (section 5).
+3. **Brain there:** go straight to the order (section 5). «Work now» writes nothing into the product to start: no role files, no guide. Product-specific notes for the roles are optional, and go in only as a pull request the person reads.
 4. **«Set up the office»:** section 7.
 5. **«Release», «put it live»:** `release.md`.
 
@@ -88,6 +90,10 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
   - permissions;
   - deleting data;
   - anything the checker handed to a person.
+- **Ask for every later word at the start, in one message.** When an order will need the person's word further on (a merge into a shared test branch, a release, switching on a paid feature), list each as a numbered question answerable in a word, at the start. Go on with everything that does not need them. When you stop, say exactly which words you wait for and what each unblocks. An order like «finish these to the live branch» is not itself the yes for each merge: say what it covers and what it does not.
+- **What only the person can do is listed apart, early,** with the exact step for each: a refund in a payment provider's test mode, one real metered call before a paid feature is switched on, a balance read on a provider's page. A paid feature stays behind its switch until those are done.
+- **A tool that refuses** (a browser that will not open an account's page, a command that is denied): say in one line what you could not do and why, give the person the clicks to do it themselves, and go on. Never try another way into an account.
+- **A failure is «not ours» only when it is shown on the base, by name:** run the same failing tests on the unchanged test branch and name each one that fails there too.
 - **After each step, tell the person in one or two lines** where the order stands, what waits for them, and what runs now. Between steps, keep talking with them as usual.
 
 ## 5. One order, end to end
@@ -165,6 +171,15 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
   2. Run the product's own checks on this machine.
   3. Post each result as a commit status `office/<check>`.
   - A required check from Actions would then refuse the merge: say so, and leave that branch's protection to the person.
+
+## 6b. At the end of every sitting: write the state for whoever comes next
+
+Before you stop, write (or update) `brain/memory/state.md` on a branch of its own, or, with nothing to commit, as the order's status comment:
+- each order that is open, its stage, and the head of each of its branches;
+- what is applied where (which database change is on the test database, which merge is on the test site);
+- what waits for the person, word by word.
+
+A session that picks the work up reads it first. Reason: half-finished changes are finished by the next session only when their state was written down.
 
 ## 7. «Set up the office», any time, from any app
 
