@@ -1,0 +1,92 @@
+{
+  "title": "One OpenRouter key",
+  "about": "The sketcher, the eyes, the builder and the founder on Gemini 4 Hydrogen; the checker on Kimi K3.1 Pro, another maker. Both through one OpenRouter key, pay per use: about $358 a month for ten small orders a day if Gemini's cached input works through OpenRouter, about $971 if it does not. Each role is pinned to its maker's own servers, and no upstream that keeps or trains on what it is sent.",
+  "needs": [
+    "an OpenRouter key of the office's own (not the one you use yourself), with a monthly spending limit set first on that key in OpenRouter, added to this Hermes home for the provider openrouter (its name: OPENROUTER_API_KEY)",
+    "in OpenRouter's privacy settings: the providers that may train on prompts turned off, for paid and for free models; prompt logging left off"
+  ],
+  "unproven": [
+    "the two model ids, typed into Hermes 0.23.1 (Hydrogen is in Hermes's live list, Kimi K3.1 Pro in neither of its lists): setup's probes show it",
+    "pictures and tool calls through OpenRouter in Hermes, for both models: setup's probes show it",
+    "Gemini's cached input through OpenRouter from Hermes (Hermes adds no cache marks for Gemini): read the cached tokens in OpenRouter's log after the first run",
+    "that data_collection «deny» still lets Moonshot's own endpoint serve the checker, and the upstream names in «only»: the first real run shows it",
+    "Hermes does not pass provider_routing to its helper calls (auxiliary): those rely on the account's privacy settings above"
+  ],
+  "roles": {
+    "sketcher": {
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
+    },
+    "eyes": {
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
+    },
+    "builder": {
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
+    },
+    "checker": {
+      "model": {
+        "provider": "openrouter",
+        "model": "moonshotai/kimi-k3.1-pro"
+      },
+      "routing": {
+        "only": [
+          "moonshotai"
+        ],
+        "data_collection": "deny"
+      }
+    },
+    "founder": {
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
+    }
+  },
+  "endpoints": {},
+  "plans": {
+    "openrouter": {
+      "windowErrors": [
+        "403",
+        "429",
+        "rate limit"
+      ]
+    }
+  },
+  "read": "Models, prices and limits as read on 2026-11-29: check them before relying."
+}

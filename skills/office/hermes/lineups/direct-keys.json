@@ -1,0 +1,76 @@
+{
+  "title": "Direct keys, Google and Moonshot",
+  "about": "The same models on their makers' own pay-per-use keys: the sketcher, the eyes, the builder and the founder on Gemini 4 Hydrogen (Google AI Studio, billing on); the checker on Kimi K3.1 Pro (Moonshot's platform). About $339 a month for ten small orders a day. Google's first billing tier caps an account at $250 a month, so a heavy month needs its second tier.",
+  "needs": [
+    "a Google AI Studio key with billing on and a monthly spending limit set first, added to this Hermes home for the provider gemini (its name: GEMINI_API_KEY); never a key without billing, whose prompts are read by reviewers",
+    "a Moonshot platform key with a monthly spending limit set first, added to this Hermes home under the name MOONSHOT_API_KEY"
+  ],
+  "unproven": [
+    "gemini-4-hydrogen typed into Hermes 0.23.1 (its list holds gemini-4-argon and gemini-3.8-flash): setup's probes show it",
+    "pictures for the checker through the kimi-api entry (Hermes links that address to its kimi-coding provider by host, which reads no pictures): setup's picture probe shows it",
+    "Moonshot may use API traffic to improve its services unless agreed otherwise in writing: the owner's question"
+  ],
+  "roles": {
+    "sketcher": {
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
+    },
+    "eyes": {
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
+    },
+    "builder": {
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
+    },
+    "checker": {
+      "model": {
+        "provider": "custom:kimi-api",
+        "model": "kimi-k3.1-pro"
+      }
+    },
+    "founder": {
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
+    }
+  },
+  "endpoints": {
+    "kimi-api": {
+      "api": "https://api.moonshot.ai/v1",
+      "key_env": "MOONSHOT_API_KEY",
+      "transport": "openai_chat",
+      "models": {
+        "kimi-k3.1-pro": {
+          "context_length": 1048576,
+          "supports_vision": true
+        }
+      }
+    }
+  },
+  "plans": {
+    "gemini": {
+      "windowErrors": [
+        "403",
+        "429",
+        "rate limit",
+        "RESOURCE_EXHAUSTED"
+      ]
+    },
+    "custom:kimi-api": {
+      "windowErrors": [
+        "403",
+        "429",
+        "rate limit"
+      ]
+    }
+  },
+  "read": "Models, prices and limits as read on 2026-11-29: check them before relying."
+}

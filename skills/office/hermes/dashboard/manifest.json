@@ -1,0 +1,9 @@
+{
+  "name": "office",
+  "label": "Office",
+  "icon": "Building2",
+  "version": "0.1.0",
+  "tab": { "path": "/office", "position": "after:skills" },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

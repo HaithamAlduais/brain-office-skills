@@ -1,0 +1,52 @@
+{
+  "title": "The sign-in Hermes already holds",
+  "about": "Every role on the sign-in this Hermes home already holds (its own model, as «hermes model» shows it). Nothing to buy and no key to add; the office draws on the same allowance as your own chats.",
+  "needs": [],
+  "unproven": [
+    "whether ten orders a day fit the plan's allowance: read it with «hermes usage» across a real day"
+  ],
+  "roles": {
+    "sketcher": {
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    },
+    "eyes": {
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    },
+    "builder": {
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    },
+    "checker": {
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    },
+    "founder": {
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    }
+  },
+  "endpoints": {},
+  "plans": {
+    "@home": {
+      "windowErrors": [
+        "429",
+        "rate limit",
+        "usage limit"
+      ],
+      "resetFrom": "hermes usage"
+    }
+  },
+  "read": "Models, prices and limits as read on 2026-11-29: check them before relying."
+}

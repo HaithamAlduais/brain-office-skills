@@ -1,0 +1,32 @@
+{
+  "officeLogin": "YOUR-GITHUB-LOGIN",
+  "timezone": "UTC",
+  "sketchLimit": 7,
+  "sentBackStop": 0.30,
+  "minutesPerPersonPerDay": 240,
+  "repos": [
+    {
+      "repo": "your-name/your-product",
+      "test": "test",
+      "live": "main",
+      "setup": "cd product && npm ci",
+      "checks": "cd product && npm ci && npm run check",
+      "checksFiles": ["product/package.json", "product/package-lock.json"],
+      "clone": "/home/YOU/.office/clones/your-product",
+      "workdir": "/home/YOU/.office/agents/your-product",
+      "languages": ["en"],
+      "testSecretsByName": []
+    }
+  ],
+  "roles": {
+    "sketcher": { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "30m", "maxRetries": 2, "maxRunMinutesPerDay": 240 },
+    "eyes":     { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "15m", "maxRetries": 1, "maxRunMinutesPerDay": 60 },
+    "builder":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools"], "maxRuntime": "2h", "maxRetries": 2, "maxRunMinutesPerDay": 480 },
+    "checker":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "1h", "maxRetries": 2, "maxRunMinutesPerDay": 240 },
+    "founder":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "2h", "maxRetries": 1, "maxRunMinutesPerDay": 240 }
+  },
+  "endpoints": {},
+  "plans": {
+    "openai-codex": { "windowErrors": ["429", "rate limit", "usage limit"], "resetFrom": "hermes usage" }
+  }
+}

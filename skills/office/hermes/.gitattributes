@@ -1,0 +1,3 @@
+# The office's files keep LF line ends in every checkout (a Windows checkout too): a script with CRLF fails in bash.
+* text=auto eol=lf
+*.png binary
