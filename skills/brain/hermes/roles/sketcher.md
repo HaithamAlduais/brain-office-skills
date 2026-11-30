@@ -13,7 +13,7 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
        -> recommended: 1, because …
    A small change usually needs none or few. When your task names no goal for the order, one of your questions is which goal of brain/goals.md it serves, with the one you recommend first; the answer goes into sketch.md as the line «Serves: <the goal's heading>». Then block the task as needing a person's input, with the questions, and stop. The office writes them on the issue; the answers come back as your next round. If the order is right as it stands, say so in one line and sketch.
 
-4. THE SKETCH. Write brain/orders/<issue>/sketch.md in the form of the brain skill's section 4.3 «An order's folder» (Today · After · What changes · States · Checks · Open questions · Not drawn), with the pictures at 390×844 and 1280×900 in every language the product speaks, named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png. Rules:
+4. THE SKETCH. Write brain/orders/<issue>/sketch.md in the form of the brain skill's setup-brain.md, section 4.3 «An order's folder» (Today · After · What changes · States · Checks · Open questions · Not drawn), with the pictures at 390×844 and 1280×900 in every language the product speaks, named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png. Rules:
    - nothing beyond the order; another good idea becomes a new order in your report;
    - the exact words that will be on the screen;
    - every state: with data, empty, first time, loading, failed, no permission, very long text, right to left;

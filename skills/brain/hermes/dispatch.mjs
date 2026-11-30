@@ -6,7 +6,7 @@
 // as commit statuses, and merges — only the head that was checked, only into the test branch, only when every status
 // on that head is success and the verdict is yes. It never runs a product's code.
 //
-//   node skills/office/hermes/dispatch.mjs [--settings <file>] [--dry-run]
+//   node skills/brain/hermes/dispatch.mjs [--settings <file>] [--dry-run]
 //
 // Its settings: ~/.office/office.json:
 //   {"officeLogin": "<the GitHub login the office writes as: its App's <name>[bot]>",

@@ -1,6 +1,6 @@
 """The office in Hermes, as a Hermes plugin (Hermes 0.23.1's plugin system).
 
-Installed with ``hermes plugins install HaithamAlduais/brain-office-skills/skills/office/hermes --enable``, it adds:
+Installed with ``hermes plugins install HaithamAlduais/brain-office-skills/skills/brain/hermes --enable``, it adds:
 
 * ``hermes office setup | status | undo | lineups`` - the one command that sets the office up on this Hermes home
   (``register_cli_command``: it runs in the person's own terminal, so it may ask what only a person can answer);

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The office's own small commands, for the Hermes plugin (`hermes office …`, `/office`, the Office page) and by hand:
 //
-//   node skills/office/hermes/office.mjs lineups [--json]
+//   node skills/brain/hermes/office.mjs lineups [--json]
 //       the ready line-ups of models a person picks from (lineups/*.json)
-//   node skills/office/hermes/office.mjs init --repo <owner/name> --lineup <name> [--test test] [--live main] [--checks "<cmd>"]
+//   node skills/brain/hermes/office.mjs init --repo <owner/name> --lineup <name> [--test test] [--live main] [--checks "<cmd>"]
 //                                       [--login <the GitHub login the office writes as>] [--settings <file>] [--hermes <program>]
 //       the settings ~/.office/office.json, made from a line-up and the person's answers; only when there are none yet
 //       (an existing file is never written). Keys go by name only.
-//   node skills/office/hermes/office.mjs status [--json] [--settings <file>]
+//   node skills/brain/hermes/office.mjs status [--json] [--settings <file>]
 //       the office in plain words: each role, its model, proven or not and why; what runs; what waits for a person; why
 //       the office cannot run when it cannot. No network: it reads the settings, model-check.json and the dispatcher's
 //       own status.json and cannot-run.json beside them.

@@ -11,7 +11,7 @@
 # Run it twice: the second run changes nothing. `--undo` takes it all off again. When a new model comes: change the
 # role's model in the settings, and run this again.
 #
-#   bash skills/office/hermes/setup.sh [--hermes <its program>] [--image <a Docker image>] [--settings <~/.office/office.json>]
+#   bash skills/brain/hermes/setup.sh [--hermes <its program>] [--image <a Docker image>] [--settings <~/.office/office.json>]
 #                               [--dry-run] [--undo] [--force] [--no-prove]
 #
 # THE SIGN-IN. The roles run on the sign-ins and keys of the Hermes home's own profile. Hermes shares an OAuth sign-in

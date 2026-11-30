@@ -1,14 +1,6 @@
-# The Brain and the office: two skills
+# The Brain and its office: one skill
 
-Two skills for an AI coding session (Claude Code, Codex, or any app that reads `SKILL.md` files). Each is one self-contained file that a session reads and carries out step by step.
-
-What the steps really need:
-- **Both skills:** `git`; `gh`, signed in to GitHub with write access to the project; and `node` 20 or later.
-- **The `/brain` pages:** a framework the brain skill has a route for. Today that is Next.js with the App Router. For any other framework, the skill says so and asks you for the router's file.
-- **The sketches' pictures:** a headless browser. Without one, the brain skill writes the sketch in words and says the pictures were not made.
-- **The office on Hermes:**
-  - Hermes Agent (by Nous Research), with Docker;
-  - systemd user units with lingering on, and `flock`, on a Linux machine or WSL that stays on.
+One skill for an AI coding session (Claude Code, Codex, or any app that reads `SKILL.md` files). It gives a product a **Brain**, its memory and its way of taking orders, and runs every order through an **office** of AI workers, with the session as their lead.
 
 ## Install
 
@@ -16,52 +8,61 @@ What the steps really need:
 npx skills add HaithamAlduais/brain-office-skills
 ```
 
-This installs both skills into the current project, for the apps you choose. The skills tool's own documents also give `-g` (for every project) and `--skill brain` or `--skill office` (only one); those flags were not tried here.
+This installs the skill `brain` into the current project, with its parts beside it.
 
-## What each skill does when a session reads it
+## What a session does with it
 
-### `brain`
+Say what you want. The session reading the skill is the **master** from the start.
 
-The session gives the project a **Brain**: its memory, and a way of taking orders.
+- **No Brain in the project yet:**
+  1. It says so in one line, and asks you three things: an existing app or a new one, your test and live branches, and where the test site is.
+  2. It sets up GitHub: the default branch, 22 labels made beside any of your own, and the issue form.
+  3. It writes the `brain/` folder from the real project. For a new app, it walks you through founding first.
+  4. It lays down the `/brain` pages for Next.js, kept off the live site by a build guard.
+  5. It opens one draft pull request, and merges it on your yes.
+  6. Then it goes on with your order in the same sitting.
+- **Each order:**
+  1. The master questions it and writes it as a GitHub issue.
+  2. It starts a separate worker in a fresh context for each role: a sketcher (pictures before and after, at 390 and 1280), fresh eyes, then, after you accept, a builder, and a checker that is never the builder.
+  3. Every pull request is linked to its order (`Refs` / `Closes`), with its labels, milestone, assignee and reviewer. One status comment on the issue stays current.
+  4. Where GitHub Actions cannot run, the checks run on the machine and are posted as statuses.
+  5. The work is merged into the test branch on your word, after the checker's yes.
+- **«Set up the office»:** a background office that works ready orders while you are away. It can be Claude Code's routine, Codex's scheduled task, or Hermes, as the plugin in `skills/brain/hermes/` with a dispatcher that has no AI.
+- **«Release»:** it follows your product's own path to live. It writes the way back first, and gives you the list of what only you can check.
 
-1. **The questions:** it asks only what the project cannot tell it. These are: is this an existing app or a new one, which branch is the test branch and which is the live one, and where the test site is.
-2. **GitHub:**
-   - it sets the default branch to the test branch;
-   - it tells you the clicks for branch protection;
-   - it makes 22 labels with exact names and colours;
-   - it adds the issue form.
-3. **The `brain/` folder:** the session writes it from the real project. It holds the goals, roles, journeys, rules, decisions, design, data notes, structure and memory, and a generated map of the screens. For a new app, the session walks you through founding instead.
-4. **The `/brain` pages:** the session lays down the pages on the test site, from the page bundle shipped in `skills/brain/brain-ui/`.
-   - It writes the route for Next.js.
-   - It adds a guard that keeps the pages off the live site.
-5. **One draft pull request** into the test branch holds all of it.
-6. **A closing table** lists what exists, what the session saw with its own eyes, and what it did not see.
+A team's own issues and labels are never touched: the office works only on issues labelled `office`.
 
-After that, every wish goes the same way: it is questioned, written as an issue, sketched (pictures before and after, at phone and desktop width), accepted by a person, built, checked by another session, and merged into the test branch. Only the owner releases to the live branch.
+| File | Holds |
+|---|---|
+| `skills/brain/SKILL.md` | the spine: the master's rules, the entry, one order end to end, GitHub done properly |
+| `setup-brain.md` | the questions, the `brain/` folder, founding a new app, the closing check |
+| `github.md` | branches, labels, the issue form, the fixed words, the exact commands, linking pull requests |
+| `pages.md` | the `/brain` route, the build lines and the guard |
+| `roles.md` | starting a worker in each app, and every role's text in full |
+| `office-background.md` | the background office in Claude Code, Codex or Hermes |
+| `release.md` | taking the test branch to live |
+| `lessons.md` | every rule learned, with its reason |
+| `brain-ui/` | the page bundle, version 0.2.8 |
+| `hermes/` | the office as a Hermes plugin |
 
-### `office`
+## What the steps really need
 
-The session becomes the office's **master** at once. Say an order and it starts: there is no setup first.
-- The master writes the order as an issue.
-- It starts a separate worker for each role in turn, each in a fresh context: the sketcher, the fresh eyes, then (after you accept the sketch) the builder, and a checker that is never the builder.
-- It holds the GitHub writes, and tells you where the order stands as it goes.
-
-Say «set up the office» at any time for a background office, which works ready orders while you are away. It comes in two kinds:
-- Claude Code's routine or Codex's scheduled task;
-- Hermes, as a plugin (in `skills/office/hermes/`) with a dispatcher that has no AI, on a machine that stays on.
-
-The office needs a project that already has a Brain.
+- `git`.
+- `gh`, signed in with write access to the project.
+- `node` 20 or later.
+- For the pages: Next.js with the App Router. Any other framework is named, never guessed.
+- For pictures: a headless browser. Without one, the sketch is written in words and says so.
+- For a background office in Hermes: Hermes Agent (by Nous Research), Docker, systemd user units with lingering, and `flock`, on a Linux machine or WSL that stays on.
 
 ## What was proven, and what was not
 
-- **Neither skill has been run by a fresh session on a fresh project.** The steps come from work done by hand on real projects, but no session has yet carried out either file from start to end.
-- **The Hermes plugin has never run on a real Hermes with a real model.** It was tested against stand-ins of `gh` and `hermes`. Its tests are not published here yet.
-- **In Codex,** a person ran the office skill as far as five role profiles launching. A whole order through the master has not been run in any app.
-- The page bundle (`brain-ui/`, version 0.2.8) has served real pages on the author's own test site, for one product. It has not been tried on any other.
-- The bundle's tests and the plugin's tests are not published here yet.
-- The costs and limits in the office skill are estimates from list prices, read on 2026-11-29. Check them before relying on them.
+- **One real run, not done yet in this version.** This section is filled in after the real run of the unified skill.
+- **The Hermes plugin has never run on a real Hermes with a real model.** It was tested against stand-ins of `gh` and `hermes`; its tests are not published here.
+- **In Codex,** a person ran the earlier office skill as far as five role profiles launching. A whole order in Codex is unrun.
+- **The page bundle** (version 0.2.8) has served real pages on the author's own test site, for one product.
+- **The costs and limits** in `office-background.md` are estimates from list prices, read on 2026-11-29. Check them before relying on them.
 
-**Use them first on a scratch project,** never on a real product. Watch one order go through end to end before you trust either skill.
+**Use it first on a scratch project,** never on a real product, and watch one order end to end before you trust it.
 
 ## Licence
 

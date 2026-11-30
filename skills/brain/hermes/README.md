@@ -25,14 +25,14 @@ Nothing here imports from outside this folder: it installs alone. Its tests are 
 This folder is a Hermes plugin package (Hermes 0.23.1's plugin system): `plugin.yaml` and `__init__.py`, with the Office page in `dashboard/` and `desktop/`.
 
 ```bash
-hermes plugins install HaithamAlduais/brain-office-skills/skills/office/hermes --enable   # Hermes copies this folder to ~/.hermes/plugins/office/
+hermes plugins install HaithamAlduais/brain-office-skills/skills/brain/hermes --enable   # Hermes copies this folder to ~/.hermes/plugins/office/
 hermes office setup                                                  # the one command; run it again: it changes nothing
 hermes office status                                                 # the office in plain words (also /office in Hermes's chat, and the Office page)
 hermes office undo                                                   # takes off all the setup made, and nothing else
 hermes plugins remove office                                         # then the package itself
 ```
 
-In the desktop app, the link `hermes://plugin/install?repo=HaithamAlduais/brain-office-skills/skills/office/hermes` should open Hermes's own install dialog; it never installs by itself **[to verify: whether the link takes a folder inside a repository]**.
+In the desktop app, the link `hermes://plugin/install?repo=HaithamAlduais/brain-office-skills/skills/brain/hermes` should open Hermes's own install dialog; it never installs by itself **[to verify: whether the link takes a folder inside a repository]**.
 
 - **What the plugin adds** (in `register(ctx)`, which starts nothing):
   - `hermes office setup | status | undo | lineups`, with `register_cli_command`. It runs in your terminal, so setup can ask you what only you can answer;
@@ -97,9 +97,9 @@ In the desktop app, the link `hermes://plugin/install?repo=HaithamAlduais/brain-
 ## Set it up by hand
 
 ```bash
-bash skills/office/hermes/setup.sh --dry-run      # what it would do: nothing is written, no model is called
-bash skills/office/hermes/setup.sh                # do it, then prove each role's model; again: «changed 0 … nothing to do»
-bash skills/office/hermes/setup.sh --undo         # take it off: the profiles it made, the board, the settings as they were
+bash skills/brain/hermes/setup.sh --dry-run      # what it would do: nothing is written, no model is called
+bash skills/brain/hermes/setup.sh                # do it, then prove each role's model; again: «changed 0 … nothing to do»
+bash skills/brain/hermes/setup.sh --undo         # take it off: the profiles it made, the board, the settings as they were
 ```
 
 `--hermes <program>` names Hermes when it is not `hermes` on PATH; `--image <image>` names the roles' Docker image (else Hermes's own default); `--settings <file>` names the settings (else `~/.office/office.json`); `--no-prove` leaves the probes out (the dispatcher then starts no task for a role not proven). It was tried on Hermes 0.23.1 only and refuses another unless `--force`. It touches only what it made: a profile named like a role that it did not make is refused (exit 3), never changed; a run stopped half way is taken up by the next. Settings that do not read stop it before anything (exit 2); before anything is written it looks for what the office needs — Docker answering, the home's sign-in store (by name), Hermes's gateway, lingering — and with one missing it writes nothing (exit 1; a dry run says so and goes on); a board named `office` it did not make is refused (exit 3), and `--undo` removes only the board its record says it made; a role not proven is a failure (exit 5). Every write is read back; one that fails ends the run, loudly.
@@ -139,9 +139,9 @@ Each role's row in `~/.office/model-check.json` holds the hash of its whole entr
 ## The dispatcher
 
 ```bash
-mkdir -p ~/.office && cp skills/office/hermes/office.example.json ~/.office/office.json   # then fill it in
-node skills/office/hermes/dispatch.mjs --dry-run    # what it would do: nothing is written anywhere
-node skills/office/hermes/dispatch.mjs              # one pass
+mkdir -p ~/.office && cp skills/brain/hermes/office.example.json ~/.office/office.json   # then fill it in
+node skills/brain/hermes/dispatch.mjs --dry-run    # what it would do: nothing is written anywhere
+node skills/brain/hermes/dispatch.mjs              # one pass
 ```
 
 **Who it writes as.** With `officeApp` in the settings, as the office's own GitHub App; without, as the machine's own `gh` login:
@@ -191,7 +191,7 @@ Run it every two minutes as a systemd user timer (with `loginctl enable-linger <
 [Service]
 Type=oneshot
 KillMode=process
-ExecStart=/usr/bin/flock -n %h/.office/dispatch.flock /usr/bin/env node /path/to/skills/office/hermes/dispatch.mjs
+ExecStart=/usr/bin/flock -n %h/.office/dispatch.flock /usr/bin/env node /path/to/skills/brain/hermes/dispatch.mjs
 
 # ~/.config/systemd/user/office-dispatch.timer
 [Timer]
