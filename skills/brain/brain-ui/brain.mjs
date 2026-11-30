@@ -104,6 +104,8 @@ export function office(root) {
     repo: o.repo ?? "",
     testBranch: o.testBranch ?? "test",
     testSite: o.testSite ?? "",
+    // the product's name, a string or {en, ar}: the pages' name where no reader gives one
+    product: typeof o.product === "string" && o.product.trim() ? { en: o.product.trim() } : o.product && typeof o.product === "object" ? o.product : null,
     app: folderOf(o.app) ?? "product",
     // a readers folder that is not a plain folder is never read: its code is never imported
     readers: folderOf(o.readers) ?? "brain/readers",
@@ -513,7 +515,7 @@ export async function build(root) {
     "map.json": { ...map, functions: {}, decisions: map.decisions.map(({ id, title, status, date }) => ({ id, title, status, date, touches: { files: [] } })) },
     // the front's one line, without the map
     "checks.json": { features: map.checks.features, tested: map.checks.tested },
-    "site.json": { product: facts.product ?? null, languages: facts.languages ?? ["en"], repo: o.repo, testBranch: o.testBranch, testSite: o.testSite, notRead: facts.notRead ?? null },
+    "site.json": { product: facts.product ?? o.product ?? null, languages: facts.languages ?? ["en"], repo: o.repo, testBranch: o.testBranch, testSite: o.testSite, notRead: facts.notRead ?? null },
     "orders.json": { orders: orderList },
     "md.json": files.filter((f) => f.endsWith(".md") && allowed(f)).map((f) => doc(root, f)),
     "decisions.json": decided,

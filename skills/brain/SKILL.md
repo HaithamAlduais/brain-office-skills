@@ -82,7 +82,9 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
 - **You hold the GitHub writes:** pushing, pull requests, comments, markers, labels, merges. Workers hold no key and merge nothing.
 - **One order moves at a time,** unless the person asks for more.
 - **Every step writes its marker on the issue,** in the fixed words, so a background office set up later picks the order up where it stands.
-- **Send-backs:** a gap from the fresh eyes, or a checker's «no», sends the work back to the same role with the findings. After two send-backs at the same step, the person decides.
+- **Send-backs:** a gap from the fresh eyes, or a checker's «no», sends the work back to the same role with the findings. After two send-backs at the same step, the person decides; this holds for the fresh eyes too (three reads at most). Gaps of the lowest severity (S3) alone send nothing back: list them for the person beside the sketch.
+- **Which workers may be resumed:** a send-back may resume the same sketcher or builder, which keeps what it learned. The fresh eyes and the checker are always new, every time.
+- **The person's answers are the master's to record.** When the person answers a question through you, write their words, in full, into the issue and into `sketch.md`'s «Questions and answers» yourself, as a record; that is not building. Then tell the sketcher in its next round.
 - **You merge nothing a checker has not passed, and nothing the person must decide:**
   - a build that changes or deletes an existing test;
   - a database change;
@@ -109,7 +111,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
 2. **Sketch (3.5 C).**
    1. Cut `sketch/<n>-<short>` from a fresh `origin/<test>`.
    2. Start the **sketcher** worker. The sketch's form is `setup-brain.md`, 4.3.
-   3. **Pictures only on made-up data.** Reason: real names and figures leak into every sketch that copies a picture.
+   3. **Pictures only on made-up data.** Reason: real names and figures leak into every sketch that copies a picture. A product's own committed sample or test data counts as made-up when it holds no real person's private data (public facts such as published book titles are fine); real users' records never do.
    4. Read its hand-back, and check that its files are only under `brain/orders/<n>/` and add no link (`git diff --raw` shows no mode `120000`).
    5. Add `brain/orders/<n>/pulls.json` (section 6), push, and open a draft pull request into `<test>` with `Refs #<n>` and the order's Brain link; then write its number and head into `pulls.json` and push again.
    6. Write `<!-- office:sketch round=<N> -->`.
@@ -117,7 +119,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    1. Start the **eyes** worker, in a new context.
    2. Gaps: back to step 2, in the next round.
    3. «No gaps»: label `ready`.
-4. **The person.** Bring the pictures, the three lists of checks and any questions, each with your recommended answer.
+4. **The person.** Bring the pictures, the three lists of checks and any questions, each with your recommended answer. When the fresh eyes stopped with small gaps left (label `needs-human`), bring those gaps too: the person may accept from `needs-human` just as from `ready`.
    - **«accept»:** merge the sketch's pull request, label `accepted`, and comment the version and the commit they saw (3.5 D).
    - **«wrong: …»:** write it as a `wrong:` comment, label `not-ready`, and go back to step 2.
 5. **Build (3.5 E).**
@@ -146,7 +148,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    1. When the test site serves the merge (its `/brain/version.json` reports a commit that **contains** the merge), look at it there as the role, at 1280 and 390.
    2. **A route that ships files is proven on the served site,** never by a local server.
    3. Write `<!-- office:on-test -->`, label `on-test`, close the issue, update the status comment, and tell the person where to look.
-   4. With no test site yet, «the test site» is the product built and started at the test branch, and you say so.
+   4. With no test site yet, «the test site» is the product built and started at the test branch, and you say so. To show a sketch there before it is merged, build and start the sketch's branch instead; its pages then report that branch's commit, and you say so.
 
 ## 6. GitHub done properly, on every order
 

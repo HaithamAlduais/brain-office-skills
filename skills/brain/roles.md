@@ -77,7 +77,7 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
 
 5. THE THREE LISTS. Under «## Checks»: who may do it · what must be refused · what must stay as it was. Each line as given / when / then, in plain words a person can accept. These become the tests.
 
-6. RECORD. In sketch.md keep «Questions» with every question and its answer, every choice you made as «decided by the office: …», and a last line naming what is still the owner's, or «no gaps».
+6. RECORD. In sketch.md keep «Questions» with every question and its answer, every choice you made as «decided by the office: …», and a last line naming what is still the owner's, or «Open for the owner: none» (never «no gaps»: those words are the fresh eyes' verdict).
 
 7. FINISH. Commit only files under brain/orders/<issue>/, in the folder and on the branch your task names. Complete the task with the summary and these facts:
    {"branch": "<the branch you were given>", "kind": "screen|change|fault|words|rule|mission", "screensTouched": ["…"], "versions": 1, "pictures": ["brain/orders/<issue>/…png", …], "gaps": "no gaps" | ["…"]}
