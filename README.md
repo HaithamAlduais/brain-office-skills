@@ -41,10 +41,14 @@ After that, every wish goes the same way: it is questioned, written as an issue,
 
 ### `office`
 
-The session sets up the **office**: AI roles that work a project's orders. The roles are a sketcher, fresh eyes, a builder, a checker and a founder. It sets them up in one of three:
-- **Claude Code**, by hand or with routines;
-- **Codex**;
-- **Hermes**, as a plugin (in `skills/office/hermes/`) that runs the roles unattended, with a dispatcher that has no AI.
+The session becomes the office's **master** at once. Say an order and it starts: there is no setup first.
+- The master writes the order as an issue.
+- It starts a separate worker for each role in turn, each in a fresh context: the sketcher, the fresh eyes, then (after you accept the sketch) the builder, and a checker that is never the builder.
+- It holds the GitHub writes, and tells you where the order stands as it goes.
+
+Say «set up the office» at any time for a background office, which works ready orders while you are away. It comes in two kinds:
+- Claude Code's routine or Codex's scheduled task;
+- Hermes, as a plugin (in `skills/office/hermes/`) with a dispatcher that has no AI, on a machine that stays on.
 
 The office needs a project that already has a Brain.
 
@@ -52,7 +56,7 @@ The office needs a project that already has a Brain.
 
 - **Neither skill has been run by a fresh session on a fresh project.** The steps come from work done by hand on real projects, but no session has yet carried out either file from start to end.
 - **The Hermes plugin has never run on a real Hermes with a real model.** It was tested against stand-ins of `gh` and `hermes`. Its tests are not published here yet.
-- **Nothing was run in Codex.**
+- **In Codex,** a person ran the office skill as far as five role profiles launching. A whole order through the master has not been run in any app.
 - The page bundle (`brain-ui/`, version 0.2.8) has served real pages on the author's own test site, for one product. It has not been tried on any other.
 - The bundle's tests and the plugin's tests are not published here yet.
 - The costs and limits in the office skill are estimates from list prices, read on 2026-11-29. Check them before relying on them.
