@@ -27,6 +27,8 @@ Say what you want. The session reading the skill is the **master** from the star
   3. Every pull request is linked to its order (`Refs` / `Closes`), with its labels, milestone, assignee and reviewer. One status comment on the issue stays current.
   4. Where GitHub Actions cannot run, the checks run on the machine and are posted as statuses.
   5. The work is merged into the test branch on your word, after the checker's yes.
+- **You may draw it yourself,** or say «let us change the sketch together»: your drawing stays as you drew it, and the office adds what the build needs.
+- **An order half done** is taken up by the next session from what GitHub shows, in any app.
 - **Several builds ready:** a merger proves them together, finds the ones that cross, and lands the rest as one batch; then a cleaner makes what landed simpler, with no behaviour changed.
 - **«Set up the office»:** a background office that works ready orders while you are away. It can be Claude Code's routine, Codex's scheduled task, or Hermes, as the plugin in `skills/brain/hermes/` with a dispatcher that has no AI.
 - **«Release»:** it follows your product's own path to live. It writes the way back first, and gives you the list of what only you can check.
@@ -35,10 +37,12 @@ A team's own issues and labels are never touched: the office works only on issue
 
 | File | Holds |
 |---|---|
-| `skills/brain/SKILL.md` | the spine: the master's rules, the entry, one order end to end, GitHub done properly |
-| `setup-brain.md` | the decisions, the `brain/` folder, founding a new app, the closing check |
+| `skills/brain/SKILL.md` | the spine: the master's rules, the entry, one order end to end |
+| `setup-brain.md` | the decisions, the `brain/` folder, the closing check |
+| `folder.md` | who may change which file of `brain/`, and the fixed forms of those written by hand |
+| `founding.md` | a new app, from an idea to its first release |
 | `questions.md` | from a wish to an order: how it is questioned, argued and written whole |
-| `github.md` | branches, labels, the issue form, the fixed words, the exact commands, linking pull requests |
+| `github.md` | branches, labels, the issue form, the fixed words, the exact commands, everything you may say, taking up an order someone began |
 | `scheduling.md`, `clerk/` | the order of tasks with its reasons, and the program that computes it |
 | `pages.md`, `routes/` | the `/brain` pages, and their routes for Next.js as templates |
 | `map.md` | the screen map: every screen named, pictured and kept current |
@@ -54,6 +58,7 @@ A team's own issues and labels are never touched: the office works only on issue
 | `hooks/` | what a new session in the product is told first |
 | `hermes/` | the office as a Hermes plugin |
 | `tests/` (beside `skills/`, not installed) | the skill's own tests: `node --test tests/*.test.mjs` |
+| `CONTRIBUTING.md` (not installed) | how the skill itself is changed, and what a session does when it finds it wrong |
 
 ## What the steps really need
 
