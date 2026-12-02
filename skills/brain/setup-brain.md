@@ -83,6 +83,7 @@ Work on one branch, cut from the test branch:
 | `brain/decisions/` | one file per decision, `NNNN-short-name.md` (numbers never reused): title, status (`taken` · `replaced by NNNN`), date, who, what, why. `0000-owner-decisions.md` holds the owner's standing decisions in short lines, read before every order | ask for the decisions already taken; read old ADRs if any | stage 3 (one per stack choice: `<decision> — over: <alternative> — because: <why>`) |
 | `brain/memory/` | one fact per file, `<short-name>.md`, first line says when it is useful: what the product is, what a person asked or corrected (their words, the date), what went wrong and why | what you learned while doing this step | as learned |
 | `brain/orders/<n>/` | an order's sketch (4.3) | — | stage 4 (first screens) |
+| `brain/checks.json` | the product's own commands: the setup, and one for each check (`checks.md`, 2) | the manifest and what the team runs; prove it once with `node <skill>/checks/run.mjs --list` and one run | stage 5 |
 | `brain/screens.json` | each screen's name in each language, a made-up sample for its parameters, its states, what it waits for (`pages.md`, 5.7) | each screen's own heading and menu words | stage 4 |
 | `brain/shots/` | `<screenId>.<role>.<390\|1280>.<lang>.png`, each with a same-name `.json` record (4.3) | `node brain-ui/brain.mjs shots --site` against the test site | stage 5 |
 | `brain/missions/<n>.md` | the report of an order of kind `mission` | — | — |

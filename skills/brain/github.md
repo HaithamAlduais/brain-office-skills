@@ -161,7 +161,7 @@ blank_issues_enabled: true
 | Comment markers: the first line of an office comment, exactly one per comment | `<!-- office:questions round=K -->` · `<!-- office:sketch round=K -->` · `<!-- office:build round=K -->` · `<!-- office:verdict yes round=K -->` · `<!-- office:verdict no round=K -->` · `<!-- office:verdict human round=K -->` · `<!-- office:on-test -->` · `<!-- office:review -->` · `<!-- office:change -->` · `<!-- office:change handed -->` · `<!-- office:circle -->` · `<!-- office:conflict -->` |
 | A marker's second line | `@<login>` of the person it waits for (the writer; for `review`, the reviewer) |
 | `round` | on `questions` and `sketch`: 1 + the earlier `questions` and `sketch` markers on the issue. On `build` and `verdict`: the build rounds, counted apart |
-| Statuses on a pull request's head (where checks run) | `office/lint` · `office/types` · `office/unit` · `office/journeys` · `office/secret-scan` · `office/text-scan` · `office/brain` · `office/one-change` · `office/verdict` |
+| Statuses on a pull request's head (what each is: `checks.md`, 3) | `office/lint` · `office/types` · `office/build` · `office/unit` · `office/journeys` · `office/secret-scan` · `office/text-scan` · `office/brain` · `office/one-change` · `office/verdict` |
 | Picture names | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png`, sizes `390x844` and `1280x900` |
 | States a screen is drawn in | `with-data` · `empty` · `first-time` · `loading` · `failed` · `no-permission` · `long-text` (and right to left for a right-to-left language) |
 | The pull request's text that lets a merge happen on a yes | `merge when green` |
@@ -308,7 +308,8 @@ gh issue edit <n> --repo <R> --remove-label ready --add-label accepted
 
 **G. Merge it into `<test>`.** Merge only on a yes the person gives after reading the verdict (or gave at the start for exactly this), only when the verdict is for the head that is there now and no change of the person's is newer than it, and only when one of these holds:
 - every status on the head is `success` and none ever failed on it;
-- or «No checks ran here» holds (lessons.md), said on the pull request and to the person first.
+- or «No checks ran here» holds (lessons.md), said on the pull request and to the person first;
+- or the only red statuses are failures shown on the test branch by name (`checks.md`, 6), and the person said yes after reading the names.
 
 ```sh
 gh pr ready <pr> --repo <R>                       # a draft is never merged
@@ -413,8 +414,7 @@ GitHub may show a banner that billing has a problem, or a repository may have Ac
 
 1. **Tell, from the last runs:** `gh api 'repos/<R>/actions/runs?per_page=5' --jq '.workflow_runs[] | [.name, .status, .conclusion] | @tsv'`. Actions cannot run when the recent runs all end `startup_failure`, or `failure` with no job started (`gh api repos/<R>/actions/runs/<id>/jobs --jq .total_count` is 0). With no runs at all, the repository simply has no workflow.
 2. **Say it in one line:** «GitHub Actions cannot run here (<what the runs show>): I run the checks on this machine and post each as a status.»
-3. **Run the product's own checks** on this machine, at the pull request's head, and post each result:
-   `gh api repos/<R>/statuses/<sha> -f state=<success|failure> -f context=office/<check> -f description=<one line from a file's first line>`.
+3. **Run the checks on this machine and post them:** `checks.md`, 5. `passed` is `success`, `failed` is `failure`, `blocked` is `error`.
 4. **«No checks ran here»** holds only when the head has 0 statuses **and** 0 check runs. A head with your posted statuses is judged by them.
 5. A branch rule that requires a check from Actions refuses the merge: say so, and leave the rule to the person.
 
