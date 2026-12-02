@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.4.0
+cat "$S/brain-ui/VERSION"                    # must print 0.4.1
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,7 +25,7 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.4.0
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.4.1
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.4.0) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.4.1) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
@@ -76,7 +76,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 1. **Run it after `brain/office.json` and `brain/design.md` are written.** It prints one line for each file: `written`, `same`, `kept` (a file that is there and differs is the product's own: it is not touched), `not laid` with the reason. Show the lines.
 2. **It also writes** `brain/design.samples.json` (an empty list) and `brain/orders/_form/` where they are missing. **Leave `_form/` there:** it is the form of a component sketch, and without it a product with no such sketch does not build.
 3. **What you fill by hand** is one marked part of `designsystem/live/page.tsx` (5.9), and nothing else.
-4. **A newer skill, or a product whose `/brain` route was written before bundle 0.4.0:** run it with `--again`, look at `git diff`, and put back what the product had filled in `designsystem/live/page.tsx`.
+4. **A newer skill, or a product whose `/brain` route was written before bundle 0.4.1:** run it with `--again`, look at `git diff`, and put back what the product had filled in `designsystem/live/page.tsx`.
 5. **A product without TypeScript:** take the types off each file and name it `.js` or `.jsx`; change nothing else.
 6. **An app in a monorepo:** a sketch stands in `brain/orders/`, outside the app's folder. So the repository's root must resolve `react` (with pnpm: `react` and `react-dom` in the root's `devDependencies`, the app's own versions), and a build with webpack needs `experimental: { externalDir: true }` in `next.config`.
 
@@ -204,7 +204,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 
 - **`names`:** what the person calls the screen, in each language the product speaks.
 - **`sample`:** a value for each parameter of its path (`/books/[id]`), from a **made-up record of the test site**. A value that opens something by itself (a signed link, an invitation) is never written here: the sign-in reader gives it at run time (`samples`, below), and no record or line holds it.
-- **`sampleFor`:** the same, for a role that cannot see that record: `{ "librarian": { "id": "another-made-up-book" } }`. Look at each role's picture once: «not found» is a picture of the wrong record.
+- **`sampleFor`:** the same, for a role that cannot see that record: `{ "librarian": { "id": "another-made-up-book" } }`. Look at each role's picture once: «not found» is a picture of the wrong record. A name that is no parameter of the path goes into the address's query (`/guide?library=…`).
 - **`states`:** a tab or a dialog worth its own picture. `query` opens it by the address; `press` presses the button with exactly these words. A state with neither is only listed.
 - **`lands`:** the page it is meant to open, when it always goes on to another. Any other page it lands on is not its picture, and is said.
 - **`widths`:** `[390]` for a page only a phone shows (a «More» page the desktop's menu replaces), `[1280]` for one only a desktop shows. Say it only when the code says it.
@@ -235,6 +235,7 @@ export default async function signIn(context, base, role) {
 // Optional: prepare(context, base) for the hosting's own sign-in · secrets() the values no error may carry ·
 // noRole = true where it can sign in a person who has no role yet ·
 // samples(root) => ({ "<screen id>": { "<parameter>": "<value>" } }) for values that must not be written
+// findSamples(context, base, role) => the same, for what only a signed-in person can find (an id the test database made)
 ```
 
 **Take them:**

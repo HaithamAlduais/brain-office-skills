@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,8 +45,8 @@ exports.chromium = { launch: async () => ({ close: async () => {}, newContext: a
       goto: async (u) => { const x = new URL(u); url = x.origin + (lands[x.pathname] ?? x.pathname) + x.search; log.push({ path: x.pathname + x.search, role: ctx.role, lang: ctx.lang, key: ctx.key }); },
       url: () => url, close: async () => {}, waitForLoadState: async () => {}, keyboard: { press: async () => {} },
       getByRole: (_r, o) => ({ first: () => ({ click: async () => { log.push({ pressed: o.name, lang: ctx.lang }); } }) }),
-      evaluate: async (f) => (String(f).includes("direction") ? ctx.lang === "ar" : String(f).includes("createTreeWalker") ? { texts: [], uploaded: [] } : 0),
-      screenshot: async ({ path }) => fs.writeFileSync(path, "a picture") }; } };
+      evaluate: async (f, a) => (String(f).includes("direction") ? ctx.lang === "ar" : String(f).includes("createTreeWalker") ? { texts: globalThis.__late > 0 && globalThis.__late-- ? ["Nora Person"] : [], uploaded: 0 } : (a?.which?.length ?? 0)),
+      screenshot: async ({ path }) => { globalThis.__taken = (globalThis.__taken ?? 0) + 1; fs.writeFileSync(path, "a picture"); } }; } };
   return ctx; } }) };\n`,
   );
 }
@@ -434,8 +434,28 @@ test("figures are covered where the product asks for it: a count, a sum, a date;
 });
 
 test("a sentence that stands whole in the product's code is shown, one that only looks like it is not", () => {
-  const phrases = phrasesOf('// a person\'s note\nconst q = { a: "Pay within 14 days.", b: "All" };\nexport const P = () => <p>\n  How do I return\n  a book?\n</p>;');
+  const phrases = phrasesOf('// a person\'s note\nconst q = { a: "Pay within 14 days of the day you return it.", c: "20% of each loan", b: "All" };\nexport const P = () => <p>\n  How do I return\n  a book?\n</p>;');
   const at = { known: new Set(["days"]), data: "", figures: false, phrases };
-  for (const x of ["Pay within 14 days.", "All", "How do I return a book?"]) assert.equal(shownAsIs(x, at), true, x);
-  for (const x of ["Pay within 15 days.", "Al", "14", "Nora returned a book"]) assert.equal(shownAsIs(x, at), false, x);
+  for (const x of ["Pay within 14 days of the day you return it.", "All", "How do I return a book?"]) assert.equal(shownAsIs(x, at), true, x);
+  for (const x of ["Pay within 15 days.", "20% of each loan", "Al", "14", "Nora returned a book"]) assert.equal(shownAsIs(x, at), false, x);
+});
+
+test("a page that draws itself again after its covers: the picture is taken again, or not kept", async () => {
+  const root = library();
+  standIn(root);
+  try {
+    globalThis.__taken = 0;
+    globalThis.__late = 2; // covered once before the picture, and once more found after it
+    await shots(root, { only: ["books"], missing: true, site: "http://library.test" });
+    const all = readdirSync(join(root, "brain/shots")).filter((f) => f.endsWith(".png"));
+    assert.equal(globalThis.__taken, all.length + 1, "one picture was taken twice");
+    for (const f of all) rmSync(join(root, "brain/shots", f));
+    globalThis.__late = 1e9;
+    const r = await shots(root, { only: ["books"], site: "http://library.test" });
+    assert.deepEqual(r.made, []);
+    assert.ok(!readdirSync(join(root, "brain/shots")).some((f) => f.endsWith(".png")), "a picture that is not sure is not kept");
+  } finally {
+    globalThis.__late = 0;
+    done(root);
+  }
 });

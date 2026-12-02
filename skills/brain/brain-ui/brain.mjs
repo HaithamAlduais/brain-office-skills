@@ -860,7 +860,8 @@ export function madeUpOf(root, spec) {
 export function shownAsIs(text, { known, data, figures = true, phrases = null }) {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return true;
-  if (phrases?.has(s)) return true;
+  // (a number in a few words is a figure, even where the code says the same words of another: «20% of each sale»)
+  if (phrases?.has(s) && (figures || !/\p{Nd}/u.test(s) || (s.match(/\p{L}{2,}/gu) ?? []).length >= 6)) return true;
   if (/^\p{L}{1,3}$/u.test(s)) return false;
   if (!figures && /\p{Nd}/u.test(s)) return s.length >= 8 && data.includes(s);
   const runs = s.match(/\+?\d(?:[\s+-]*\d){4,}/gu) ?? [];
@@ -877,17 +878,18 @@ export function textsOfPage({ origin }) {
   const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!(n.textContent ?? "").trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(n.parentElement?.tagName ?? "")) continue;
+    if (!(n.textContent ?? "").trim() || n.parentElement?.closest("brain-cover, [data-brain-covered]") || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(n.parentElement?.tagName ?? "")) continue;
     kept.nodes.push(n);
     texts.push(n.textContent);
   }
   for (const el of document.querySelectorAll("input, textarea, select")) {
     const said = el.tagName === "SELECT" ? [...el.selectedOptions].map((o) => o.textContent).join(" ") : el.value;
-    if (!said) continue;
+    if (!said || el.hasAttribute("data-brain-covered")) continue;
     kept.nodes.push(el);
     texts.push(said);
   }
   for (const el of document.querySelectorAll("img, video, [style*='background-image']")) {
+    if (el.hasAttribute("data-brain-covered")) continue;
     const src = el.currentSrc || el.src || (getComputedStyle(el).backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "");
     if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) kept.uploaded.push(el);
   }
@@ -908,6 +910,7 @@ export function coverInPage({ which, grey }) {
     const n = nodes[i];
     if (n.nodeType === 1) {
       set(n, bar);
+      n.setAttribute("data-brain-covered", "");
       continue;
     }
     const at = n.parentElement;
@@ -923,6 +926,7 @@ export function coverInPage({ which, grey }) {
         text.after(r);
       }
       set(text, { visibility: "hidden" });
+      text.setAttribute("data-brain-covered", "");
       continue;
     }
     const cover = document.createElement("brain-cover");
@@ -930,7 +934,10 @@ export function coverInPage({ which, grey }) {
     n.replaceWith(cover);
     cover.append(n);
   }
-  for (const el of uploaded) set(el, /^(IMG|VIDEO)$/.test(el.tagName) ? { "object-fit": "none", "object-position": "-99999px -99999px", background: grey } : { "background-image": "none", "background-color": grey });
+  for (const el of uploaded) {
+    set(el, /^(IMG|VIDEO)$/.test(el.tagName) ? { "object-fit": "none", "object-position": "-99999px -99999px", background: grey } : { "background-image": "none", "background-color": grey });
+    el.setAttribute("data-brain-covered", "");
+  }
   return which.length + uploaded.length;
 }
 
@@ -940,6 +947,17 @@ export async function maskAllButMadeUp(page, madeUp, origin) {
   const { texts } = await page.evaluate(textsOfPage, { origin });
   const which = texts.flatMap((x, i) => (shownAsIs(x, { known, data: madeUp.data, figures: madeUp.figures, phrases: madeUp.phrases }) ? [] : [i]));
   return page.evaluate(coverInPage, { which, grey: "#9aa8a1" });
+}
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** A dialog that opened by itself (a notice, an answer that came late) is not the screen: it is closed, and the page is
+ *  left to settle. A dialog that does not close on Escape stays, and is in the picture. */
+async function closeWhatOpened(page) {
+  for (let k = 0; k < 4; k++) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await pause(350);
+    const open = await page.evaluate(() => [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].some((x) => x.getClientRects().length)).catch(() => false);
+    if (!open && k) return;
+  }
 }
 export const shotName = (id, role, width, lang) => `${id}.${role}.${width}.${lang}.png`;
 
@@ -966,6 +984,7 @@ const RTL = new Set(["ar", "fa", "he", "ur"]);
  *  optional `secrets()` names the values it holds, so no error text carries one; `format` is "png" or "jpeg"; `noRole`
  *  is true where it can sign in a person who has no role yet; its optional `samples(root)` gives the samples that must
  *  not be written in a file (a signed link's token): {<screen id>: {<parameter>: <value>}}, used and never recorded.
+ *  Its optional `findSamples(context, base, role)` gives the same for what only a signed-in person can find.
  *  Every other sample is written in brain/screens.json or given by the screens reader, for a made-up test record.
  *
  *  The language is asked for by the cookie («langCookie») or the key of the browser's own storage («langStorage») that
@@ -1073,6 +1092,10 @@ export async function shots(root, { only = [], site = null, missing = false } = 
             }
           }, [storage, g.lang]);
         await signIn(context, base, g.role);
+        // the samples only a signed-in person can find (an id the test database made): used, and never recorded
+        const found = how.findSamples ? ((await how.findSamples(context, base, g.role)) ?? {}) : {};
+        for (const v of Object.values(found).flatMap((x) => Object.values(x ?? {}))) held.push(String(v));
+        for (const x of g.screens) x.sample = { ...x.sample, ...(found[x.s.id] ?? {}) };
         if (served === null) {
           const v = await context.request.get(`${base}/brain/version.json`).catch(() => null);
           served = v?.ok() ? ((await v.json().catch(() => ({}))).sha ?? "") : "";
@@ -1082,7 +1105,9 @@ export async function shots(root, { only = [], site = null, missing = false } = 
         await context.close();
         continue;
       }
-      for (const { s, slot, path } of g.screens) {
+      for (const { s, slot, path, sample } of g.screens) {
+        // a sample that is no part of the path is asked for in the address's query
+        const asked = new URLSearchParams(Object.entries(sample).filter(([k]) => !paramsOf(s.path).includes(k))).toString();
         // the screen itself, then each of its states that says how it is reached: a query (a tab), or the exact words of
         // a button to press (a dialog)
         for (const state of [null, ...s.states.filter((x) => x.query || x.press)]) {
@@ -1090,7 +1115,7 @@ export async function shots(root, { only = [], site = null, missing = false } = 
           const name = `${s.id}${state ? `--${state.id}` : ""}.${g.role}.${g.width}.${g.lang}.${ext}`;
           const page = await context.newPage();
           try {
-            await page.goto(`${base}${path}${state?.query ? `?${state.query}` : ""}`, { waitUntil: "networkidle", timeout: 60_000 });
+            await page.goto(`${base}${path}${[asked, state?.query].some(Boolean) ? `?${[asked, state?.query].filter(Boolean).join("&")}` : ""}`, { waitUntil: "networkidle", timeout: 60_000 });
             const landed = new URL(page.url()).pathname;
             if (landed !== path && landed !== s.lands) {
               const where = paramsOf(s.path).length ? "another page" : landed;
@@ -1110,15 +1135,30 @@ export async function shots(root, { only = [], site = null, missing = false } = 
               await page.waitForLoadState("networkidle").catch(() => {});
             }
             // a dialog or a toast left open is not the screen (a state that is one keeps it)
-            else await page.keyboard.press("Escape").catch(() => {});
-            const masked = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
+            else await closeWhatOpened(page);
+            let masked = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
             // a busy machine's browser may refuse the first time: asked three times before it is said
+            let again = 0;
             for (let k = 1; ; k++)
               try {
                 await page.screenshot({ path: join(out, name), type, ...(type === "jpeg" ? { quality: 72 } : {}) });
-                break;
+                // a page may draw itself again between the covers and the picture: what it drew then is not covered.
+                // Cover again; if there was anything to cover, the picture is not kept, and is taken again
+                const late = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
+                if (!late) break;
+                masked += late;
+                k -= 1;
+                again += 1;
+                if (again > 8) throw new Error("the page kept drawing itself again: no picture could be taken with its covers on");
+                await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+                await pause(400);
               } catch (e) {
-                if (k === 3) throw e;
+                if (k >= 3 || again > 8) {
+                  // a picture whose covers are not sure is never kept
+                  rmSync(join(out, name), { force: true });
+                  rmSync(join(out, `${name}.json`), { force: true });
+                  throw e;
+                }
                 await new Promise((ok) => setTimeout(ok, 500 * k));
               }
             // a path with a parameter is recorded by its pattern: a sample's value is nobody's to read in a record
