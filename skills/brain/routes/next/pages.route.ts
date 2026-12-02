@@ -1,7 +1,8 @@
 // /brain and every page under it: the Brain's bundle, served as its own document (brain-ui/index.html), so neither
 // the product's styles nor the bundle's meet. Beside it, from the same route:
 //   /brain/ui/<file>           the bundle's script, style and words
-//   /brain/data/<name>.json    the pages' data, written by `node brain-ui/brain.mjs generate --data` before the build
+//   /brain/data/<name>.json    the pages' data, written by `node brain-ui/brain.mjs generate --data` before the build;
+//                              brain.md and brain.json there are the whole Brain as one file, for an agent
 //   /brain/files/<path>        a picture or a saved page: brain/shots/*.png, brain/orders/<n>/[v<k>/][pictures/]*.png
 //   /brain/version.json        the commit this site serves, for programs (asked for with no password)
 // The more specific routes beside this one win over it: api/issues, designsystem/live, orders/<n>/sketch.
@@ -41,7 +42,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
   if (!letIn(request.headers)) return askWho();
   if (OTHERS.test(slug.join("/"))) return notFound();
   if (head === "ui") return UI[tail] ? file(inside(join(root, "brain-ui"), tail), UI[tail]) : notFound();
-  if (head === "data") return /^[\w-]+\.json$/.test(tail) ? file(inside(dataDir(), tail), "application/json; charset=utf-8") : notFound();
+  if (head === "data") return /^[\w-]+\.(json|md)$/.test(tail) ? file(inside(dataDir(), tail), tail.endsWith(".md") ? "text/markdown; charset=utf-8" : "application/json; charset=utf-8") : notFound();
   if (head === "files" && SAVED_PAGE.test(tail))
     return file(inside(join(root, "brain"), tail), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts" });
   if (head === "files") return PICTURE.test(tail) ? file(inside(join(root, "brain"), tail), tail.endsWith(".jpg") ? "image/jpeg" : "image/png") : notFound();

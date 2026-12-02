@@ -67,7 +67,7 @@ const ISSUE = (number, labels, more = {}) => ({
   labels: { nodes: labels.map((name) => ({ name })) }, assignees: { nodes: [] }, blockedBy: { nodes: [] }, ...more,
 });
 /** A GitHub that answers from two lists, and remembers what it was asked. */
-function github({ open = [], closed = [], status = 200, wait = null } = {}) {
+function github({ open = [], closed = [], milestones = [], status = 200, wait = null } = {}) {
   const asked = [];
   globalThis.fetch = async (url, init) => {
     const { query, variables } = JSON.parse(init.body);
@@ -75,9 +75,10 @@ function github({ open = [], closed = [], status = 200, wait = null } = {}) {
     if (wait) await wait;
     if (status !== 200) return new Response("no", { status });
     const list = variables.states[0] === "OPEN" ? open : closed;
+    const stones = variables.stones ? { milestones: { nodes: milestones } } : {};
     const from = Number(variables.after ?? 0);
     const nodes = list.slice(from, from + variables.size);
-    return Response.json({ data: { repository: { issues: { pageInfo: { hasNextPage: from + nodes.length < list.length, endCursor: String(from + nodes.length) }, nodes } } } });
+    return Response.json({ data: { repository: { ...stones, issues: { pageInfo: { hasNextPage: from + nodes.length < list.length, endCursor: String(from + nodes.length) }, nodes } } } });
   };
   return asked;
 }
@@ -167,6 +168,14 @@ test("the pages' route: the bundle, the data and the order's files; 404 for the 
   assert.equal((await says(""))[0], 200, "a developer's machine");
 });
 
+test("the pages' route: the Brain as one file for an agent is text, behind the same guard", { skip: needs }, async () => {
+  const p = await product();
+  put(p.root, "apps/web/.brain/data/brain.md", "GENERATED");
+  const r = await p.get("data/brain.md");
+  assert.deepEqual([r.status, r.headers.get("content-type"), await r.text()], [200, "text/markdown; charset=utf-8", "GENERATED"]);
+  assert.equal((await p.get("data/brain.mdx")).status, 404);
+});
+
 test("the pages' route: nothing is served through a link", { skip: needs }, async () => {
   const p = await product();
   const away = mkdtempSync(join(tmpdir(), "brain-away-"));
@@ -248,11 +257,30 @@ test("issues: the shape the pages read, from issues labelled office only; what i
   assert.ok(asked.every((x) => x.url === "https://api.github.com/graphql" && x.init.headers.authorization === "Bearer a-stand-in" && x.init.redirect === "error" && !/mutation/.test(x.query)));
   assert.deepEqual(asked[0].variables.labels, ["office"]);
   assert.equal(asked[0].variables.clerk, false, "no comments are read where nothing orders them");
+  assert.deepEqual(d.milestones, []);
   // every field of a task the pages use is one the endpoint sends
   const sends = new Set([...template("issues.route.ts").match(/type Task = \{([\s\S]*?)\n\};/)[1].matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]));
   const from = PAGE.indexOf("pages.issues = async");
   const uses = new Set([...PAGE.slice(from, PAGE.indexOf("const LIVE =", from)).matchAll(/\bx\.(\w+)/g)].map((m) => m[1]));
   for (const k of uses) assert.ok(sends.has(k), `the issues page reads ${k}`);
+});
+
+test("issues: an order's milestone, areas and time in each stage, and the open milestones with their counts", { skip: needs }, async (t) => {
+  const p = await product({ BRAIN_ISSUES_TOKEN: "a-stand-in" });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-02T10:00:00Z") });
+  const event = (type, name, createdAt) => ({ __typename: `${type}Event`, createdAt, label: { name } });
+  const timelineItems = { nodes: [event("Labeled", "ready", "2026-12-01T10:00:00Z"), event("Labeled", "not-ready", "2026-12-01T08:00:00Z"), event("Unlabeled", "not-ready", "2026-12-01T10:00:00Z"), event("Labeled", "prio:1", "2026-12-01T08:00:00Z"), null] };
+  const asked = github({
+    open: [ISSUE(1, ["office", "ready", "area:Desk"], { milestone: { title: "MVP 1" }, timelineItems }), ISSUE(2, ["office", "ready"])],
+    closed: [ISSUE(3, ["office", "on-test"], { state: "CLOSED", closedAt: "2026-12-01T12:00:00Z", timelineItems: { nodes: [event("Labeled", "on-test", "2026-12-01T11:30:00Z")] } })],
+    milestones: [{ title: "MVP 1", url: "u", dueOn: "2026-12-20T08:00:00Z", open: { totalCount: 2 }, closed: { totalCount: 5 } }, { title: "Later", url: "v", dueOn: null, open: { totalCount: 1 }, closed: { totalCount: 0 } }],
+  });
+  const d = await (await p.issues()).json();
+  assert.deepEqual([d.tasks[0].milestone, d.tasks[0].areas, d.tasks[0].spent], ["MVP 1", ["desk"], { "not-ready": 120, ready: 1440 }]);
+  for (const k of ["milestone", "areas", "spent"]) assert.ok(!(k in d.tasks[1]), `${k} is left out, not invented`);
+  assert.deepEqual(d.tasks[2].spent, { "on-test": 30 }, "time ends when the issue was closed");
+  assert.deepEqual(d.milestones, [{ title: "MVP 1", url: "u", due: "2026-12-20", open: 2, closed: 5 }, { title: "Later", url: "v", open: 1, closed: 0 }]);
+  assert.deepEqual(asked.map((x) => x.variables.stones).sort(), [false, true], "asked once, with the open list");
 });
 
 test("issues: one read is shared and kept for a short while, then made again; too many requests are refused", { skip: needs }, async (t) => {

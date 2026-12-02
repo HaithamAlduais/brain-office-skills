@@ -3,8 +3,9 @@
 //   the token      BRAIN_ISSUES_TOKEN, read here by its name and never sent to the browser: fine-grained, this one
 //                  repository, Issues: read. With none (or when GitHub refuses) the answer is {"tasks": null, "why": …},
 //                  and the pages show what brain/orders/<n>/order.json says.
-//   what it reads  issues labelled `office`: every open one, and those closed on test in the last 14 days. Titles,
-//                  labels and logins leave here; an issue's text and its comments never do.
+//   what it reads  issues labelled `office`: every open one, and those closed on test in the last 14 days; and the open
+//                  milestones, each with how many issues are open and closed in it. Titles, labels and logins leave
+//                  here; an issue's text and its comments never do.
 //   the order      the place, the class and the reason of each come from the clerk's order.mjs when that file is in the
 //                  repository (CLERKS, below). Without it they are left out, and the page says the order is not computed.
 //   how often      one read of GitHub a minute at most (a failure is kept 30 seconds), however many pages are open; more
@@ -25,6 +26,8 @@ const DAYS_ON_TEST = 14;
 const STAGES = ["proposed", "not-ready", "ready", "needs-human", "accepted", "on-test"];
 
 type Nodes<T> = { nodes: (T | null)[] };
+type LabelEvent = { __typename: string; createdAt: string; label: { name: string } | null };
+type Milestone = { title: string; url: string; dueOn: string | null; open: { totalCount: number }; closed: { totalCount: number } };
 type Issue = {
   number: number;
   title: string;
@@ -36,6 +39,8 @@ type Issue = {
   labels: Nodes<{ name: string }>;
   assignees: Nodes<{ login: string }>;
   blockedBy?: Nodes<{ number: number; state: string; repository: { nameWithOwner: string } }>;
+  milestone?: { title: string } | null;
+  timelineItems?: Nodes<LabelEvent>;
 };
 type Place = { number: number; stage?: string | null; place?: number | null; class?: string; reason?: string };
 type Clerk = { order: (issues: unknown[], settings: unknown, today: string, clock: string) => { tasks: Place[] } };
@@ -56,11 +61,18 @@ type Task = {
   place?: number;
   class?: string;
   why?: string;
+  areas?: string[];
+  milestone?: string;
+  spent?: Record<string, number>;
 };
-type Answer = { generated: string; repo?: string; source?: string; ordered?: boolean; tasks: Task[] | null; why?: string };
+type Stone = { title: string; url: string; due?: string; open: number; closed: number };
+type Answer = { generated: string; repo?: string; source?: string; ordered?: boolean; tasks: Task[] | null; milestones?: Stone[]; why?: string };
 
-const QUERY = `query BrainIssues($owner: String!, $name: String!, $states: [IssueState!], $labels: [String!], $after: String, $size: Int!, $clerk: Boolean!) {
+const QUERY = `query BrainIssues($owner: String!, $name: String!, $states: [IssueState!], $labels: [String!], $after: String, $size: Int!, $clerk: Boolean!, $stones: Boolean!) {
   repository(owner: $owner, name: $name) {
+    milestones(first: 50, states: OPEN, orderBy: {field: DUE_DATE, direction: ASC}) @include(if: $stones) {
+      nodes { title url dueOn open: issues(states: OPEN) { totalCount } closed: issues(states: CLOSED) { totalCount } }
+    }
     issues(first: $size, after: $after, states: $states, labels: $labels, orderBy: {field: UPDATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
@@ -68,9 +80,9 @@ const QUERY = `query BrainIssues($owner: String!, $name: String!, $states: [Issu
         labels(first: 40) { nodes { name } }
         assignees(first: 10) { nodes { login } }
         blockedBy(first: 50) { nodes { id number state url repository { nameWithOwner } } }
-        milestone @include(if: $clerk) { title dueOn description }
+        milestone { title dueOn description }
         comments(last: 50) @include(if: $clerk) { totalCount nodes { body createdAt authorAssociation author { login } } }
-        timelineItems(last: 50, itemTypes: [LABELED_EVENT, UNLABELED_EVENT]) @include(if: $clerk) {
+        timelineItems(last: 50, itemTypes: [LABELED_EVENT, UNLABELED_EVENT]) {
           nodes { __typename ... on LabeledEvent { createdAt label { name } } ... on UnlabeledEvent { createdAt label { name } } }
         }
       }
@@ -83,28 +95,30 @@ class Refused extends Error {}
 
 const nodesOf = <T,>(c?: Nodes<T>): T[] => (c?.nodes ?? []).filter((x): x is T => x !== null);
 
-async function read(token: string, repo: string, states: string[], labels: string[], clerk: boolean): Promise<{ issues: Issue[]; more: boolean }> {
+async function read(token: string, repo: string, states: string[], labels: string[], clerk: boolean): Promise<{ issues: Issue[]; stones: Milestone[]; more: boolean }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
+  const stones: Milestone[] = [];
   let after: string | null = null;
   for (let page = 0; page < PAGES; page += 1) {
     const res: Response = await fetch("https://api.github.com/graphql", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json", "user-agent": "brain-pages" },
-      body: JSON.stringify({ query: QUERY, variables: { owner, name, states, labels, after, size: clerk ? 50 : 100, clerk } }),
+      body: JSON.stringify({ query: QUERY, variables: { owner, name, states, labels, after, size: clerk ? 50 : 100, clerk, stones: page === 0 && states[0] === "OPEN" } }),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Refused(`github-${res.status}`);
-    const answer = (await res.json()) as { data?: { repository?: { issues?: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (Issue | null)[] } | null } | null } | null };
+    const answer = (await res.json()) as { data?: { repository?: { milestones?: Nodes<Milestone> | null; issues?: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (Issue | null)[] } | null } | null } | null };
     const list = answer.data?.repository?.issues;
     if (!list) throw new Refused("github-no-access");
     issues.push(...nodesOf(list));
-    if (!list.pageInfo.hasNextPage) return { issues, more: false };
+    stones.push(...nodesOf(answer.data?.repository?.milestones ?? undefined));
+    if (!list.pageInfo.hasNextPage) return { issues, stones, more: false };
     after = list.pageInfo.endCursor;
   }
-  return { issues, more: true };
+  return { issues, stones, more: true };
 }
 
 /** A line «Name: value» of an issue's text, outside fenced blocks. */
@@ -141,10 +155,33 @@ async function places(at: string, issues: Issue[], repo: string, settings: objec
   }
 }
 
-function taskOf(i: Issue, repo: string, place?: Place): Task {
+/** The minutes an issue stood in each stage, from its stage labels' history (the last 50 changes of its labels). */
+function spentOf(i: Issue, now: number): Record<string, number> {
+  const on = new Map<string, number>();
+  const spent: Record<string, number> = {};
+  const end = (stage: string, at: number) => {
+    const from = on.get(stage);
+    if (from === undefined) return;
+    spent[stage] = (spent[stage] ?? 0) + Math.max(0, Math.round((at - from) / 60_000));
+    on.delete(stage);
+  };
+  for (const e of nodesOf(i.timelineItems).sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt))) {
+    const stage = e.label?.name.toLowerCase() ?? "";
+    if (!STAGES.includes(stage)) continue;
+    if (e.__typename !== "LabeledEvent") end(stage, Date.parse(e.createdAt));
+    else if (!on.has(stage)) on.set(stage, Date.parse(e.createdAt));
+  }
+  const until = i.closedAt ? Date.parse(i.closedAt) : now;
+  for (const stage of [...on.keys()]) end(stage, until);
+  return Object.fromEntries(Object.entries(spent).filter(([, m]) => m > 0));
+}
+
+function taskOf(i: Issue, repo: string, now: number, place?: Place): Task {
   const labels = nodesOf(i.labels).map((l) => l.name.toLowerCase());
   const stages = STAGES.filter((s) => labels.includes(s));
   const prios = labels.map((l) => /^prio:([1-4])$/.exec(l)?.[1]).filter(Boolean).map(Number);
+  const areas = labels.filter((l) => l.startsWith("area:")).map((l) => l.slice(5));
+  const spent = spentOf(i, now);
   const deadline = line(i.body ?? "", "Deadline", /^\d{4}-\d{2}-\d{2}\b/);
   const minutes = Number(line(i.body ?? "", "Minutes", /^\d{1,4}\b/));
   const blockers = nodesOf(i.blockedBy)
@@ -168,6 +205,9 @@ function taskOf(i: Issue, repo: string, place?: Place): Task {
     ...(place?.place ? { place: place.place } : {}),
     ...(place?.class ? { class: place.class } : {}),
     ...(place?.reason ? { why: place.reason } : {}),
+    ...(areas.length ? { areas } : {}),
+    ...(i.milestone ? { milestone: i.milestone.title } : {}),
+    ...(Object.keys(spent).length ? { spent } : {}),
   };
 }
 
@@ -197,7 +237,8 @@ async function make(): Promise<Answer> {
       repo,
       source: `${repo} · ${now.toISOString().slice(0, 16).replace("T", " ")} UTC${open.more ? ` · only the ${mine.length} changed last` : ""}`,
       ordered: placed !== null,
-      tasks: [...mine, ...landed].map((i) => taskOf(i, repo, placed?.get(i.number))),
+      tasks: [...mine, ...landed].map((i) => taskOf(i, repo, now.getTime(), placed?.get(i.number))),
+      milestones: open.stones.map((m) => ({ title: m.title, url: m.url, ...(m.dueOn ? { due: m.dueOn.slice(0, 10) } : {}), open: m.open.totalCount, closed: m.closed.totalCount })),
     };
   } catch (e) {
     const why = e instanceof Refused ? e.message : "github-no-answer";

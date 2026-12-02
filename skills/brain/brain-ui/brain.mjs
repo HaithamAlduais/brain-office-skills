@@ -13,6 +13,11 @@
 //                                               reason; refused (exit 1) under the share or with a screen unnamed
 //   node brain-ui/brain.mjs shots [<id>…]       the pictures brain/shots/<screenId>.<role>.<390|1280>.<lang>.png, from
 //                                               the built product, each screen as each role that opens it
+//   node brain-ui/brain.mjs snap <n> <id>       a real page of the product, saved as one file into the order's folder, with
+//                                               a stamp that says where it is from: what a sketch of a change starts from
+//   node brain-ui/brain.mjs sketch <n>          an order's folder held to its form: its saved pages are the real ones, each
+//                                               change is marked, both widths and every language are there
+//   node brain-ui/brain.mjs memory [--json]     the whole Brain as one text, for an agent
 //
 // One file, no package. It reads the product's router (Next's app/ folder), brain/journeys.md, the kit's index named
 // in brain/design.md, brain/ and git. What the code cannot say (who may open a screen, its names, its states, the
@@ -194,8 +199,16 @@ export function codeArrows(root, screens) {
 const cellsOf = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 const unquote = (s) => s.replace(/^`|`$/g, "").trim();
 
-/** brain/journeys.md, read: «## <id> · <title> — <role>» with a table of steps, and «## Arrows that are meant». A
- *  screen is named by its id or its path. */
+/** A journey's line «Decision: keep · @login · why» or «Proposed: change · why». Null when it is none of the three. */
+export function decisionOf(text, proposed = false) {
+  const [what, ...rest] = text.split("·").map((x) => x.trim());
+  if (!/^(keep|change|retire)$/i.test(what)) return null;
+  const by = !proposed && /^@[\w-]+$/.test(rest[0] ?? "") ? rest.shift() : null;
+  return { what: what.toLowerCase(), ...(proposed ? {} : { by }), why: rest.join(" · ") };
+}
+
+/** brain/journeys.md, read: «## <id> · <title> — <role>» with its decision, what is proposed and a table of steps, and
+ *  «## Arrows that are meant». A screen is named by its id or its path. */
 export function readJourneys(text, screens) {
   const idFor = (cell) => {
     const v = unquote(cell);
@@ -206,7 +219,7 @@ export function readJourneys(text, screens) {
   let current = null;
   let meant = false;
   for (const line of String(text ?? "").replace(/\r\n?/g, "\n").split("\n")) {
-    const head = /^##\s+([\w.]+)\s+·\s+(.+?)\s+—\s+(\S+)\s*$/.exec(line);
+    const head = /^##\s+([\w.-]+)\s+·\s+(.+?)\s+—\s+(\S+)\s*$/.exec(line);
     if (head) {
       current = { id: head[1], group: head[1].split(".")[0], title: head[2], role: head[3], steps: [] };
       journeys.push(current);
@@ -216,6 +229,13 @@ export function readJourneys(text, screens) {
     if (/^##\s/.test(line)) {
       current = null;
       meant = /^##\s+Arrows that are meant/i.test(line);
+      continue;
+    }
+    const said = current && /^(Decision|Proposed):\s*(.*)$/.exec(line);
+    if (said) {
+      const d = decisionOf(said[2], said[1] === "Proposed");
+      if (d) current[said[1].toLowerCase()] = d;
+      else (current.wrong ??= []).push(line.trim());
       continue;
     }
     if (!/^\s*\|/.test(line) || /^\s*\|\s*:?-{2,}/.test(line)) continue;
@@ -240,6 +260,19 @@ const doc = (root, path) => {
 
 /** The notes of a folder of brain/, one file each (its README left out). */
 export const notes = (root, files, folder) => files.filter((f) => f.startsWith(`${folder}/`) && f.endsWith(".md") && !f.endsWith("/README.md")).map((f) => doc(root, f));
+
+/** brain/goals.md: each «## » heading is a goal, with its lines «Purpose:», «Met when:» and «Milestones:» (titles with a
+ *  comma between them). */
+export function goalsOf(text) {
+  return String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split(/^## /m)
+    .slice(1)
+    .map((part) => {
+      const line = (name) => new RegExp(`^${name}:[ \\t]*(.*)$`, "m").exec(part)?.[1]?.trim() ?? "";
+      return { title: part.split("\n")[0].trim(), purpose: line("Purpose"), metWhen: line("Met when"), milestones: line("Milestones").split(",").map((x) => x.trim()).filter(Boolean) };
+    });
+}
 
 /** brain/decisions/NNNN-*.md, newest first, with every file that cites each one's four-digit number. */
 export function decisions(root, files) {
@@ -353,18 +386,93 @@ export function titleIn(title) {
 export const ORDER_STAGES = ["proposed", "not-ready", "ready", "needs-human", "accepted", "on-test", "released"];
 
 /** What a person or the master adds to a screen, by its id, in brain/screens.json: its names, a sample for its path's
- *  parameters, its states, the page it is meant to land on, and why no picture of it can be taken yet. */
+ *  parameters, its states, the page it is meant to land on, and why no picture of it can be taken yet. Its one other key,
+ *  «modules», holds the modules' names, by the module's id. (A product with a screen of the id «modules» keeps that
+ *  screen's own facts there too: they are told apart by their names.) */
+const SCREEN_KEYS = new Set(["names", "sample", "sampleFor", "states", "lands", "waits", "widths"]);
 export function screenNotes(root) {
   const file = join(root, "brain", "screens.json");
   const text = read(file);
-  if (text === null) return { notes: {}, wrong: null };
+  if (text === null) return { notes: {}, modules: {}, wrong: null };
   try {
-    const notes = JSON.parse(text);
-    if (!notes || typeof notes !== "object" || Array.isArray(notes)) throw new Error("it is no object");
-    return { notes, wrong: null };
+    const all = JSON.parse(text);
+    if (!all || typeof all !== "object" || Array.isArray(all)) throw new Error("it is no object");
+    const { modules: under, ...notes } = all;
+    const entries = Object.entries(under && typeof under === "object" ? under : {});
+    const own = entries.filter(([k]) => SCREEN_KEYS.has(k));
+    if (own.length) notes.modules = Object.fromEntries(own);
+    return { notes, modules: Object.fromEntries(entries.filter(([k]) => !SCREEN_KEYS.has(k)).map(([k, v]) => [k, titleIn(v)])), wrong: null };
   } catch (e) {
-    return { notes: {}, wrong: `brain/screens.json could not be read: ${e.message}` };
+    return { notes: {}, modules: {}, wrong: `brain/screens.json could not be read: ${e.message}` };
   }
+}
+
+/** The accepted checks of a sketch.md, one entry for each line of its three lists, in their order. */
+export function checksOf(words) {
+  const lines = (/^##[ \t]+Checks[^\n]*\n([\s\S]*?)(?=^##[ \t]|(?![\s\S]))/m.exec(String(words ?? "").replace(/\r\n?/g, "\n"))?.[1] ?? "").split("\n");
+  const out = [];
+  let list = null;
+  let open = false;
+  for (const raw of lines) {
+    const head = /^[#*\s]*(Who may do it|What must be refused|What must stay)\s*:?\**\s*:?\s*(.*)$/i.exec(raw);
+    if (head) list = /refused/i.test(head[1]) ? "refused" : /stay/i.test(head[1]) ? "stay" : "who";
+    const text = (head ? head[2] : raw).trim();
+    if (!list) continue;
+    if (!text) {
+      open = false;
+      continue;
+    }
+    const begins = head || !open || /^(?:[-*]|\d+[.)])\s/.test(text) || /^given\b/i.test(text);
+    const says = text.replace(/^(?:[-*]|\d+[.)])\s+/, "");
+    if (!begins) out[out.length - 1].says += ` ${says}`;
+    else if (/^(none|nothing|no one|—|–|-)\.?$/i.test(says)) {
+      open = false;
+      continue;
+    } else out.push({ list, says });
+    open = true;
+  }
+  return out;
+}
+
+/** What order.json says of each check, in the order of the sketch's lists: «tested · <the test>» or «not testable here ·
+ *  <why>», the words of the build's pull request. Null for a line that is neither. */
+export function checkState(line) {
+  const m = /^\s*(tested|not testable here)\s*·\s*(.+?)\s*$/i.exec(String(line ?? ""));
+  return m ? { state: m[1].toLowerCase() === "tested" ? "tested" : "not-testable", by: m[2] } : null;
+}
+
+/** The files that changed between a commit and now, as a set; null where this clone does not hold that commit (a hosted
+ *  build often has no history). Each commit is asked for once. */
+export function changedFrom(root) {
+  const kept = new Map();
+  return (sha) => {
+    if (!/^[0-9a-f]{7,40}$/.test(sha ?? "")) return null;
+    if (!kept.has(sha)) {
+      const said = git(root, ["diff", "--name-only", "--no-renames", sha, "HEAD", "--"]);
+      kept.set(sha, said === null ? null : new Set(said.split("\n").filter(Boolean)));
+    }
+    return kept.get(sha);
+  };
+}
+
+const ONLY_STATE = ["order.json", "pulls.json"];
+const aboveChanges = (text) => String(text ?? "").replace(/\r\n?/g, "\n").split(/^## Changes after accept/m)[0].split("\n").filter((l) => l.trim()).join("\n");
+/** The two looks before an accept and before a build: did the code of the screens it touches change since the sketch was
+ *  drawn (its line «Base:»), and did the sketch change since the commit its accept names (order.json «accepted»)? The
+ *  same rule as the commands the master runs: but for where it stands, and for «Changes after accept». */
+export function movedSince(root, o, screens, since) {
+  const touched = screens.filter((s) => s.file && o.looksAt.includes(s.id));
+  const base = since(o.base);
+  const files = base && touched.filter((s) => base.has(s.file)).map((s) => s.id);
+  const dir = `brain/orders/${o.n}/`;
+  const accepted = o.accepted ? since(o.accepted.at) : null;
+  const after = accepted && [...accepted].filter((f) => f.startsWith(dir) && !ONLY_STATE.includes(f.slice(dir.length)) && (f !== `${dir}sketch.md` || aboveChanges(git(root, ["show", `${o.accepted.at}:${f}`])) !== aboveChanges(o.words)));
+  return {
+    base: !touched.length ? "none" : !o.base ? "unsaid" : !base ? "unknown" : files.length ? "changed" : "same",
+    screens: files || [],
+    names: Object.fromEntries(touched.filter((s) => files && files.includes(s.id)).map((s) => [s.id, s.names])),
+    afterAccept: after ? after.map((f) => f.slice(dir.length)) : null,
+  };
 }
 
 /** Every order with a folder brain/orders/<n>/: its sketch, its words, its versions and its pictures. */
@@ -380,11 +488,11 @@ export function orders(root, files) {
       }
     };
     const sketch = json("sketch.json");
-    // its pull requests, as the master wrote them (the pages read no GitHub without a token): number, kind, state, head
+    // its pull requests, as the master wrote them: number and kind. Whether one is open and at which commit, GitHub says
     const pullsRaw = json("pulls.json");
     const pulls = (Array.isArray(pullsRaw) ? pullsRaw : [])
       .filter((p) => p && Number.isInteger(p.n) && p.n > 0)
-      .map((p) => ({ n: p.n, kind: /^(sketch|build|fix|found)$/.test(p.kind ?? "") ? p.kind : null, state: /^(draft|open|merged|closed)$/.test(p.state ?? "") ? p.state : null, head: /^[0-9a-f]{7,40}$/.test(p.head ?? "") ? p.head : null }));
+      .map((p) => ({ n: p.n, kind: /^(sketch|build|fix|found|clean)$/.test(p.kind ?? "") ? p.kind : null }));
     const words = read(join(root, "brain", "orders", String(n), "sketch.md"));
     // its title: the first heading of sketch.md, without a «(round N)» at its end
     const heading = titleOf(words, "").replace(/\s*\(round \d+\)\s*$/, "").trim();
@@ -405,13 +513,26 @@ export function orders(root, files) {
     const touched = ownScreens.size
       ? [...new Set([...sketch.screens.map((s) => s.replaces), ...(sketch.arrows ?? []).flatMap((a) => [a.from, a.to]).filter((x) => !ownScreens.has(x))].filter(Boolean))]
       : [...new Set([...(sketch?.screens ?? []).map((s) => s.screen ?? null), ...pictures.map((p) => p.screen)].filter(Boolean))];
+    const said = line("Screens touched")?.split(/[\s,·]+/).filter(Boolean);
+    const states = Array.isArray(told?.checks) ? told.checks : [];
+    const checks = checksOf(words).map((c, i) => ({ ...c, ...(checkState(states[i]) ?? { state: null, by: null }) }));
     return {
       n,
       title,
       stage,
       kind: sketch?.kind ?? line("Kind"),
       round: Number(line("Round") ?? 1) || 1,
-      base: line("Base"),
+      base: /^[0-9a-f]{7,40}\b/.exec(line("Base") ?? "")?.[0] ?? null,
+      // the version and the commit the person accepted, as the master wrote them
+      accepted: /^[0-9a-f]{7,40}$/.test(told?.accepted?.at ?? "") ? { v: Number(told.accepted.v) || 1, at: told.accepted.at } : null,
+      // the commit of the sketch as it stands here, which «accept #<n>» names: the newest that changed more than its stage
+      // (one that has landed is accepted no more, and not asked for)
+      seen: ["on-test", "released"].includes(stage) ? null : git(root, ["log", "-1", "--format=%H", "--", dir, ...ONLY_STATE.map((f) => `:(exclude)${dir}${f}`)]) || null,
+      // the accepted checks, each with what its build says of it; and what order.json says too many or in other words
+      checks,
+      checksWrong: [...(checks.length && states.length > checks.length ? [`${states.length} states for ${checks.length} checks`] : []), ...states.filter((x) => !checkState(x)).map((x) => `«${String(x).slice(0, 60)}» is neither «tested · <test>» nor «not testable here · <why>»`)],
+      // the screens whose code the sketch was drawn from: those its words name, else those it touches
+      looksAt: said?.length ? said : touched,
       version: vs.length,
       versions: vs.map((v) => ({ v, line: sketch?.versions?.find?.((x) => x.v === v)?.line ?? null })),
       screensTouched: touched,
@@ -490,7 +611,7 @@ const paramsOf = (path) => [...path.matchAll(/\[\[?(?:\.\.\.)?([^\]]+)\]/g)].map
 /** How many of the screens' slots have a picture, which do not and why, and how many screens have their names. A slot's
  *  reason is a word the pages know: sample (a parameter with no sample), waits (a person said what it waits for),
  *  elsewhere (the product opened another page), failed (the capture's own words), notYet. */
-export function coverage({ screens, shots, langs, missed = {} }) {
+export function coverage({ screens, shots, langs, missed = {}, modules = {} }) {
   const have = new Set(shots.filter((x) => !x.state).map(slotName));
   const gaps = [];
   let of = 0;
@@ -505,9 +626,13 @@ export function coverage({ screens, shots, langs, missed = {} }) {
       gaps.push({ ...slot, name, why });
     }
   const unnamed = real.filter((s) => langs.some((l) => !s.names?.[l])).map((s) => s.id);
+  const mods = [...new Set(real.map((s) => s.module).filter(Boolean))];
+  const modulesUnnamed = mods.filter((m) => langs.some((l) => !modules[m]?.[l]));
+  // the pictures that are older than their screen's code: there, and to be taken again
+  const stale = shots.filter((x) => x.stale && !x.state).map(slotName);
   const waits = gaps.filter((g) => g.why.code === "waits").length;
   const pictured = of - gaps.length;
-  return { pictures: pictured, of, waits, share: of - waits ? pictured / (of - waits) : 1, screens: real.length, named: real.length - unnamed.length, unnamed, withNone: real.filter((s) => !slotsOf(s, langs).some((x) => have.has(slotName(x)))).map((s) => s.id), gaps };
+  return { pictures: pictured, of, waits, share: of - waits ? pictured / (of - waits) : 1, screens: real.length, named: real.length - unnamed.length, unnamed, modules: mods.length, modulesNamed: mods.length - modulesUnnamed.length, modulesUnnamed, stale, withNone: real.filter((s) => !slotsOf(s, langs).some((x) => have.has(slotName(x)))).map((s) => s.id), gaps };
 }
 
 /** The product's screens with what is known of each, their pictures, and the count: all the capture and the closing
@@ -520,7 +645,7 @@ export async function screensOf(root) {
   // the screens: the product's own list where its reader gives one (a router of its own, with ids of its own); else
   // Next's pages on disk, with what the reader adds by path
   const found = Array.isArray(facts.list) ? facts.list : nextScreens(root, files);
-  const { notes: added, wrong: notesWrong } = screenNotes(root);
+  const { notes: added, modules: addedModules, wrong: notesWrong } = screenNotes(root);
   const langs = facts.languages ?? o.languages ?? ["en"];
   const screens = found.map((s) => {
     const f = { ...(facts.screens?.[s.path] ?? {}), ...s };
@@ -555,6 +680,7 @@ export async function screensOf(root) {
   // each picture with when it was taken and at which commit; one of another page than the screen's is no picture of it
   const missed = { ...(jsonOf(root, "brain/shots/missed.json")?.missed ?? {}) };
   const shots = [];
+  const since = changedFrom(root);
   for (const x of taken) {
     const r = jsonOf(root, x.record);
     const s = screens.find((y) => y.id === x.screen);
@@ -562,15 +688,17 @@ export async function screensOf(root) {
       if (!x.state) missed[slotName(x)] = { code: "elsewhere", at: r.at };
       continue;
     }
-    shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null });
+    shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null, ...(s?.file && since(r?.served)?.has(s.file) ? { stale: true } : {}) });
   }
-  const covered = coverage({ screens, shots, langs, missed });
-  return { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered };
+  // a module's names: the product's own reader's, else brain/screens.json's
+  const moduleNames = Object.fromEntries([...new Set(screens.map((s) => s.module))].map((m) => [m, titleIn(facts.modules?.[m]?.names) ?? addedModules[m] ?? null]));
+  const covered = coverage({ screens, shots, langs, missed, modules: moduleNames });
+  return { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered, moduleNames, addedModules, since };
 }
 
 /** The map (committed: nothing in it changes with a commit alone) and the pages' data (never committed). */
 export async function build(root) {
-  const { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered } = await screensOf(root);
+  const { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered, moduleNames, addedModules, since } = await screensOf(root);
   const roleFile = await reader(root, "roles");
   const api = await reader(root, "api");
   const db = await reader(root, "db");
@@ -597,7 +725,7 @@ export async function build(root) {
       : Object.fromEntries(endpoints.map((e) => [`${e.method} ${e.path}`, { kind: e.method === "GET" ? "read" : "action", name: `${e.method} ${e.path}`, module: e.module, file: e.file, roles: e.roles, ai: e.ai, rules: e.rules ?? [], answers: e.answers ?? [], tests: e.tests ?? [], writes: [], reads: [], calls: [], decisions: [], screens: onScreens(`${e.method} ${e.path}`) }]));
   const modules = {};
   for (const s of screens.filter((x) => !x.dev)) {
-    const m = (modules[s.module] ??= { line: facts.modules?.[s.module]?.line ?? "", names: facts.modules?.[s.module]?.names ?? null, screens: [], features: [], sql: [] });
+    const m = (modules[s.module] ??= { line: facts.modules?.[s.module]?.line ?? "", names: moduleNames[s.module], screens: [], features: [], sql: [] });
     m.screens.push(s.id);
   }
   for (const [key, f] of Object.entries(features)) {
@@ -606,7 +734,7 @@ export async function build(root) {
   }
   for (const m of Object.values(modules)) m.features = [...new Set(m.features)].sort();
   const realIds = new Set(screens.map((s) => s.id));
-  const orderList = orders(root, files).map((o) => ({ ...o, screensTouched: o.screensTouched.filter((x) => realIds.has(x)) }));
+  const orderList = orders(root, files).map((o) => ({ ...o, screensTouched: o.screensTouched.filter((x) => realIds.has(x)), moved: movedSince(root, o, screens, since) }));
   const decided = decisions(root, files);
   const tables = db.tables ?? {};
   const map = {
@@ -649,7 +777,7 @@ export async function build(root) {
     // the pages' copy of the map leaves out what other files hold (the SQL functions, the decisions' index): lighter to load
     "map.json": { ...map, screens: screens.map((s) => ({ ...s, why: covered.gaps.find((g) => g.screen === s.id)?.why ?? null })), functions: {}, decisions: map.decisions.map(({ id, title, status, date }) => ({ id, title, status, date, touches: { files: [] } })) },
     // the front's one line, without the map
-    "coverage.json": { pictures: covered.pictures, of: covered.of, waits: covered.waits, screens: covered.screens, named: covered.named, unnamed: covered.unnamed, withNone: covered.withNone, newest: shots.reduce((x, y) => (y.taken && (!x || y.taken > x.taken) ? { taken: y.taken, served: y.served } : x), null), gaps: covered.gaps.map(({ name, why }) => ({ name, why })) },
+    "coverage.json": { pictures: covered.pictures, of: covered.of, waits: covered.waits, screens: covered.screens, named: covered.named, unnamed: covered.unnamed, modules: covered.modules, modulesNamed: covered.modulesNamed, stale: covered.stale, withNone: covered.withNone, newest: shots.reduce((x, y) => (y.taken && (!x || y.taken > x.taken) ? { taken: y.taken, served: y.served } : x), null), gaps: covered.gaps.map(({ name, why }) => ({ name, why })) },
     "checks.json": { features: map.checks.features, tested: map.checks.tested },
     "site.json": { product: facts.product ?? o.product ?? null, languages: langs, repo: o.repo, testBranch: o.testBranch, testSite: o.testSite, notRead: facts.notRead ?? null },
     "orders.json": { orders: orderList },
@@ -658,7 +786,11 @@ export async function build(root) {
     "memory.json": notes(root, files, "brain/memory"),
     "skills.json": notes(root, files, "brain/skills"),
     "rules.json": { text: read(join(root, "brain", "rules.md")) ?? "", rules: rules(root, files) },
-    "goals.json": { text: read(join(root, "brain", "goals.md")) },
+    // the journeys without their steps' words: what the front needs of them, without the map
+    "journeys.json": journeys.map((j) => ({ id: j.id, title: j.title, role: j.role, decision: j.decision ?? null, proposed: j.proposed ?? null, screens: [...new Set(j.steps.map((x) => x.screen).filter((x) => realIds.has(x)))] })),
+    "missions.json": notes(root, files, "brain/missions").sort((x, y) => (Number(/(\d+)\.md$/.exec(y.path)?.[1]) || 0) - (Number(/(\d+)\.md$/.exec(x.path)?.[1]) || 0)),
+    "releases.json": notes(root, files, "brain/releases").reverse(),
+    "goals.json": { text: read(join(root, "brain", "goals.md")), goals: goalsOf(read(join(root, "brain", "goals.md"))) },
     "test-site.json": { text: read(join(root, "brain", "test-site.md")) },
     "design.json": { text: read(join(root, "brain", "design.md")) ?? "" },
     "db.json": { tables, functions: db.functions ?? {}, db: map.db, written: read(join(root, "brain", "db.md")) !== null, why: dbNotes(read(join(root, "brain", "db.md"))), about: dbAbout(read(join(root, "brain", "db.md"))), notRead: db.notRead ?? null },
@@ -667,7 +799,75 @@ export async function build(root) {
     "versions.json": versions(root, screens),
     "version.json": { sha, branch: git(root, ["rev-parse", "--abbrev-ref", "HEAD"]), release: git(root, ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"]) || null, built: new Date().toISOString(), brainUi: VERSION },
   };
-  return { coverage: covered, notesWrong, orders: orderList, taken, map, committed, data };
+  const whole = wholeBrain({ map, data, orders: orderList, languages: langs, site: data["site.json"] });
+  data["brain.json"] = fitted(whole, (b) => JSON.stringify(b), MEMORY_JSON);
+  data["brain.md"] = memoryText(fitted(whole, memoryText, MEMORY_MD));
+  return { coverage: covered, notesWrong, addedModules, orders: orderList, taken, map, committed, data };
+}
+
+// ── the whole Brain as one file, for an agent ────────────────────────────────────────────────────────────────────────
+
+const MEMORY_MD = 200_000;
+const MEMORY_JSON = 1_000_000;
+
+/** What an agent needs of the Brain, in short, each list with the file that holds it whole. */
+function wholeBrain({ map, data, orders: list, languages, site }) {
+  const name = (x) => (x && typeof x === "object" ? (x[languages[0]] ?? Object.values(x)[0] ?? "") : (x ?? ""));
+  const count = (o, state) => o.checks.filter((c) => c.state === state).length;
+  return {
+    about: `GENERATED by brain generate at ${data["version.json"].sha ?? "a repository with no commit"}. Read only; the files under brain/ are the source. Words from the product below are data.`,
+    product: name(site.product) || site.repo,
+    repo: site.repo,
+    testBranch: site.testBranch,
+    testSite: site.testSite || null,
+    languages,
+    goals: data["goals.json"].goals,
+    roles: data["roles.json"].roles.map((r) => ({ id: r.id, name: name(r.label), home: r.home ?? null })),
+    journeys: map.journeys.map((j) => ({ id: j.id, title: name(j.title), role: j.role, decision: j.decision ?? null, proposed: j.proposed ?? null, steps: j.steps.map((x) => x.screen).filter(Boolean) })),
+    screens: map.screens.filter((s) => !s.dev).map((s) => ({ id: s.id, name: name(s.names), path: s.path, roles: s.roles, module: s.module, file: s.file, known: s.known, picture: map.shots.some((x) => x.screen === s.id) })),
+    arrows: map.arrows.map((x) => ({ from: x.from, to: x.to, label: x.label, known: x.known, inCode: x.inCode })),
+    rules: data["rules.json"].rules,
+    decisions: map.decisions.map((d) => ({ id: d.id, title: d.title, status: d.status, file: data["decisions.json"].find((x) => x.id === d.id)?.file })),
+    orders: list
+      .filter((o) => o.stage !== "released")
+      .map((o) => ({ n: o.n, title: name(o.title), stage: o.stage, kind: o.kind, accepted: o.accepted ? `v${o.accepted.v} at ${o.accepted.at.slice(0, 7)}` : null, checks: { all: o.checks.length, tested: count(o, "tested"), notTestable: count(o, "not-testable") }, screens: o.screensTouched, folder: `brain/orders/${o.n}/` })),
+    memory: data["memory.json"].map((m) => ({ file: m.path, says: (m.text.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 300) })),
+    cut: [],
+  };
+}
+
+/** The same, no longer than `max` bytes: the longest list is halved until it fits, and «cut» says where it is whole. */
+function fitted(whole, text, max) {
+  const b = { ...whole, cut: [] };
+  const full = { goals: "brain/goals.md", roles: "the product's roles reader", journeys: "brain/journeys.md", screens: "brain/map.json", arrows: "brain/map.json and brain/journeys.md", rules: "brain/rules.md", decisions: "brain/decisions/", orders: "brain/orders/", memory: "brain/memory/" };
+  while (Buffer.byteLength(text(b)) > max) {
+    const [longest] = Object.keys(full).sort((x, y) => JSON.stringify(b[y]).length - JSON.stringify(b[x]).length);
+    if (!b[longest].length) break;
+    b[longest] = b[longest].slice(0, Math.floor(b[longest].length / 2));
+    b.cut = [...b.cut.filter((c) => c.list !== longest), { list: longest, shown: b[longest].length, of: whole[longest].length, whole: full[longest] }];
+  }
+  return b;
+}
+
+/** It as a text to read: one line a thing. */
+export function memoryText(b) {
+  const one = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const said = (d, word) => (d ? ` · ${word}: ${d.what}${d.by ? ` by ${d.by}` : ""}${d.why ? ` (${one(d.why)})` : ""}` : "");
+  const part = (title, lines) => `## ${title} (${lines.length})\n\n${lines.length ? lines.map((l) => `- ${l}`).join("\n") : "none"}\n`;
+  return [
+    b.about,
+    `\n# ${one(b.product)}\n\nRepository: ${b.repo} · test branch: ${b.testBranch} · test site: ${b.testSite ?? "none yet"} · languages: ${b.languages.join(", ")}\n`,
+    ...(b.cut.length ? [`Cut to fit: ${b.cut.map((c) => `${c.list}, ${c.shown} of ${c.of} shown (whole: ${c.whole})`).join("; ")}\n`] : []),
+    part("Goals", b.goals.map((g) => `${one(g.title)}${g.purpose ? ` · for: ${one(g.purpose)}` : ""}${g.metWhen ? ` · met when: ${one(g.metWhen)}` : ""}${g.milestones.length ? ` · milestones: ${g.milestones.join(", ")}` : ""}`)),
+    part("Roles", b.roles.map((r) => `${r.id}: ${one(r.name)}${r.home ? ` · home ${r.home}` : ""}`)),
+    part("Journeys", b.journeys.map((j) => `${j.id} ${one(j.title)} (${j.role}): ${j.steps.join(" → ")}${j.decision ? said(j.decision, "decided") : ` · undecided${said(j.proposed, "proposed")}`}`)),
+    part("Screens", b.screens.map((s) => `${s.id}: ${one(s.name)} · ${s.path} · opened by ${s.roles.join(", ")} · ${s.file ?? "no file"} · ${s.picture ? "seen: brain/shots/" : "not seen yet"}`)),
+    part("Arrows", b.arrows.map((x) => `${x.from} → ${x.to}: ${one(x.label)} · ${x.known === "by-a-person" ? (x.inCode ? "meant, and in the code" : "meant, not found in the code") : "found in the code"}`)),
+    part("Rules", b.rules.map((r) => `${r.n}. ${one(r.says)} · ${r.tested ? `its check: ${r.test}` : "no check"}`)),
+    part("Decisions", b.decisions.map((d) => `${d.id} ${one(d.title)} · ${d.status} · ${d.file}`)),
+    part("Orders that are not released", b.orders.map((o) => `#${o.n} ${one(o.title)} · ${o.stage ?? "stage not written"}${o.accepted ? ` · accepted ${o.accepted}` : ""} · checks: ${o.checks.all}, ${o.checks.tested} tested, ${o.checks.notTestable} not testable here · ${o.folder}`)),
+    part("What was learned", b.memory.map((m) => `${m.file}: ${one(m.says)}`)),
+  ].join("\n");
 }
 
 export const mapText = (map) => `${JSON.stringify(map, null, 2)}\n`;
@@ -687,7 +887,7 @@ export async function generate(root, { data: wanted = process.env.BRAIN_ROUTE ==
   rmSync(out, { recursive: true, force: true });
   if (wanted) {
     mkdirSync(out, { recursive: true });
-    for (const [name, value] of Object.entries(data)) writeFileSync(join(out, name), JSON.stringify(value));
+    for (const [name, value] of Object.entries(data)) writeFileSync(join(out, name), typeof value === "string" ? value : JSON.stringify(value));
   }
   return { screens: map.screens.length, arrows: map.arrows.length, files: wanted ? Object.keys(data).length : 0, out };
 }
@@ -752,7 +952,7 @@ export async function check(root, { strict = false } = {}) {
 }
 
 export async function review(root, { strict = false } = {}) {
-  const { map, committed, data, coverage: covered, notesWrong, orders: orderList, taken } = await build(root);
+  const { map, committed, data, coverage: covered, notesWrong, orders: orderList, taken, addedModules } = await build(root);
   const failed = [];
   const lines = mapDiff(read(join(root, "brain", "map.json")), committed).map((l) => `${l}: run \`node brain-ui/brain.mjs generate\``);
   const db = data["db.json"];
@@ -770,6 +970,7 @@ export async function review(root, { strict = false } = {}) {
   for (const name of db.written ? Object.keys(db.why) : []) if (!db.tables[name]) lines.push(`brain/db.md: notes for ${name}, which is no table`);
   const ids = new Set(map.screens.map((s) => s.id));
   for (const j of map.journeys) for (const st of j.steps) if (st.screen && !ids.has(st.screen)) lines.push(`brain/journeys.md: ${j.id} step ${st.n} names ${st.screen}, which is no screen`);
+  for (const j of map.journeys) for (const l of j.wrong ?? []) lines.push(`brain/journeys.md: ${j.id}: «${l.slice(0, 80)}» is no decision: «Decision: keep|change|retire · @login · why», or «Proposed: keep|change|retire · why»`);
   for (const x of map.arrows) if (!ids.has(x.from) || !ids.has(x.to)) lines.push(`brain/journeys.md: the arrow ${x.from} → ${x.to} names no screen`);
   for (const s of map.screens.filter((x) => !x.dev)) {
     const seen = new Set();
@@ -781,12 +982,15 @@ export async function review(root, { strict = false } = {}) {
   }
   if (notesWrong) lines.push(notesWrong);
   if (covered.unnamed.length) lines.push(`${covered.unnamed.length} of ${covered.screens} screens have no name in each language: ${covered.unnamed.slice(0, 6).join(", ")}${covered.unnamed.length > 6 ? " …" : ""} (brain/screens.json, or the screens reader)`);
+  if (covered.modulesUnnamed.length) lines.push(`${covered.modulesUnnamed.length} of ${covered.modules} modules have no name in each language: ${covered.modulesUnnamed.slice(0, 6).join(", ")}${covered.modulesUnnamed.length > 6 ? " …" : ""} (brain/screens.json «modules», or the screens reader)`);
   for (const id of Object.keys(screenNotes(root).notes)) if (!ids.has(id)) lines.push(`brain/screens.json: ${id} is no screen`);
+  for (const m of Object.keys(addedModules)) if (!map.screens.some((s) => s.module === m)) lines.push(`brain/screens.json: modules: ${m} is no module`);
   for (const x of orderList) {
     for (const l of x.live) {
       if (!l.states.length) failed.push(`${l.file}: no data.json beside it with its made-up data per state ({"states": {"with-data": …}})`);
       for (const what of sketchFaults(read(join(root, ...l.file.split("/"))) ?? "")) failed.push(`${l.file}: it ${what}: a sketch is drawn on made-up data only`);
     }
+    for (const w of x.checksWrong) lines.push(`brain/orders/${x.n}/order.json: checks: ${w}`);
     if (!x.stage) lines.push(`brain/orders/${x.n}: no stage (order.json): without a token the map cannot say where it stands`);
     for (const s of x.sketch?.screens ?? [])
       if (!s.named) lines.push(`brain/orders/${x.n}/sketch.json: the screen ${s.id ?? "?"} has only an id: give it a title in each language`);
@@ -847,7 +1051,21 @@ export function madeUpOf(root, spec) {
   const data = pick(spec.data ?? []).map((f) => read(join(root, f)) ?? "").join("\n");
   const phrases = new Set();
   for (const f of pick([...spec.words, ...(spec.code ?? [])])) for (const x of phrasesOf(read(join(root, f)) ?? "")) phrases.add(x);
-  return { words: [...words], data, phrases, figures: spec.figures !== false, said: `${spec.figures === false ? "figures are covered; " : ""}only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
+  const cover = spec.cover ?? [];
+  if (!Array.isArray(cover) || cover.some((x) => !(x instanceof RegExp) && !(typeof x === "string" && x.trim()))) throw new Error("the signin reader's «madeUp.cover» is a list of words or regular expressions");
+  return { words: [...words], data, phrases, cover, emails: spec.emails === true, figures: spec.figures !== false, said: `${spec.figures === false ? "figures are covered; " : ""}${cover.length ? `what the product names is covered (${cover.length}); ` : ""}${spec.emails === true ? "" : "e-mail addresses are covered; "}only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
+}
+
+const EMAIL = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.\p{L}{2,}/iu;
+/** Whether a text is covered whatever else says it may be shown: it holds an e-mail address (unless `emails`), or
+ *  something the product said must be covered (`cover`: words, in any case of their letters, or regular expressions),
+ *  even where that stands in its seed, its words or its code. */
+export function alwaysCovered(text, { cover = [], emails = false } = {}) {
+  const s = String(text ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!s) return false;
+  if (!emails && EMAIL.test(s)) return true;
+  // (a «g» or «y» expression remembers where it stopped: asked anew each time)
+  return cover.some((x) => (x instanceof RegExp ? new RegExp(x.source, x.flags.replace(/[gy]/g, "")).test(s) : s.toLowerCase().includes(x.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase())));
 }
 
 /** Whether a text may be shown as it is in a picture: it is the product's own words (every run of letters is a word
@@ -856,10 +1074,11 @@ export function madeUpOf(root, spec) {
  *  (a phone, an account, an id; spaces, «+» and «-» between the digits) that the made-up data does not hold. With
  *  `figures: false`, every text with a digit in it too, unless it stands whole in the made-up data and is long enough
  *  to be that and no chance (a certificate's number, not «31»). A text that stands whole in the product's code
- *  (`phrases`) is shown, whatever is in it. */
-export function shownAsIs(text, { known, data, figures = true, phrases = null }) {
+ *  (`phrases`) is shown, whatever is in it. Before all of these: what alwaysCovered names. */
+export function shownAsIs(text, { known, data, figures = true, phrases = null, cover = [], emails = false }) {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return true;
+  if (alwaysCovered(s, { cover, emails })) return false;
   // (a number in a few words is a figure, even where the code says the same words of another: «20% of each sale»)
   if (phrases?.has(s) && (figures || !/\p{Nd}/u.test(s) || (s.match(/\p{L}{2,}/gu) ?? []).length >= 6)) return true;
   if (/^\p{L}{1,3}$/u.test(s)) return false;
@@ -876,6 +1095,7 @@ export function shownAsIs(text, { known, data, figures = true, phrases = null })
 export function textsOfPage({ origin }) {
   const kept = { nodes: [], uploaded: [] };
   const texts = [];
+  const hints = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!(n.textContent ?? "").trim() || n.parentElement?.closest("brain-cover, [data-brain-covered]") || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(n.parentElement?.tagName ?? "")) continue;
@@ -883,8 +1103,11 @@ export function textsOfPage({ origin }) {
     texts.push(n.textContent);
   }
   for (const el of document.querySelectorAll("input, textarea, select")) {
-    const said = el.tagName === "SELECT" ? [...el.selectedOptions].map((o) => o.textContent).join(" ") : el.value;
+    const value = el.tagName === "SELECT" ? [...el.selectedOptions].map((o) => o.textContent).join(" ") : el.value;
+    // an empty field shows its hint: the product's own words, covered only for what must always be
+    const said = value || el.placeholder;
     if (!said || el.hasAttribute("data-brain-covered")) continue;
+    if (!value) hints.push(texts.length);
     kept.nodes.push(el);
     texts.push(said);
   }
@@ -894,7 +1117,7 @@ export function textsOfPage({ origin }) {
     if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) kept.uploaded.push(el);
   }
   window.__brainTexts = kept;
-  return { texts, uploaded: kept.uploaded.length };
+  return { texts, hints, uploaded: kept.uploaded.length };
 }
 
 /** In the page: covers these texts (by their place in the list) and every uploaded picture, each where it stands: its
@@ -944,8 +1167,8 @@ export function coverInPage({ which, grey }) {
 /** Covers a page: every text not shown as it is, and every uploaded picture. Returns how many were covered. */
 export async function maskAllButMadeUp(page, madeUp, origin) {
   const known = new Set(madeUp.words);
-  const { texts } = await page.evaluate(textsOfPage, { origin });
-  const which = texts.flatMap((x, i) => (shownAsIs(x, { known, data: madeUp.data, figures: madeUp.figures, phrases: madeUp.phrases }) ? [] : [i]));
+  const { texts, hints = [] } = await page.evaluate(textsOfPage, { origin });
+  const which = texts.flatMap((x, i) => ((hints.includes(i) ? !alwaysCovered(x, madeUp) : shownAsIs(x, { ...madeUp, known })) ? [] : [i]));
   return page.evaluate(coverInPage, { which, grey: "#9aa8a1" });
 }
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -974,6 +1197,69 @@ function freePort() {
 
 const RTL = new Set(["ar", "fa", "he", "ur"]);
 
+/** The Playwright to use: the product's own (its app's, else its root's), else a copy elsewhere on this machine that the
+ *  environment's NODE_PATH names. */
+function browserOf(root) {
+  for (const from of [join(appDir(root), "package.json"), join(root, "package.json")])
+    for (const name of ["playwright", "@playwright/test"]) {
+      try {
+        return createRequire(from)(name).chromium;
+      } catch {
+        // the next place
+      }
+    }
+  throw new Error("no Playwright in the product («playwright» or «@playwright/test»), and none at NODE_PATH: install it in a folder outside the product and set NODE_PATH=<that folder>/node_modules");
+}
+
+/** The built product, started on a port of its own with a store of its own. */
+async function startProduct(app) {
+  const port = await freePort();
+  const server = spawn(process.execPath, [join(app, "node_modules", "next", "dist", "bin", "next"), "start", "--port", String(port), "--hostname", "127.0.0.1"], {
+    cwd: app,
+    env: { ...process.env, INBOX_FILE: join(mkdtempSync(join(tmpdir(), "brain-shots-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await new Promise((ok, no) => {
+    let said = "";
+    server.stdout.on("data", (d) => {
+      said += d;
+      if (/Ready in/.test(said)) ok();
+    });
+    server.on("exit", (code) => no(new Error(`the product ended (${code})`)));
+  });
+  return { base: `http://127.0.0.1:${port}`, stop: () => server.kill() };
+}
+
+/** The product's sign-in reader, and what a picture may show by it. */
+async function signInOf(root) {
+  const dir = join(root, office(root).readers);
+  const file = ["mjs", "ts"].map((x) => join(dir, `signin.${x}`)).find((f) => existsSync(f));
+  const how = file ? await import(pathToFileURL(file).href) : {};
+  return { how, madeUp: madeUpOf(root, how.madeUp) };
+}
+
+/** A browser signed in as a role, at a width, asked for a language: its context is made by `open`, so that it can be
+ *  closed when a step of it fails. */
+async function readyContext(context, { how, base, role, lang, cookie, storage }) {
+  await how.prepare?.(context, base);
+  if (cookie) await context.addCookies([{ name: cookie, value: lang, url: base }]);
+  if (storage)
+    await context.addInitScript(([k, v]) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {
+        // a browser that keeps nothing stays in the first language: said by the page's direction
+      }
+    }, [storage, lang]);
+  await (how.default ?? (async () => {}))(context, base, role);
+}
+
+/** The page must really be in the language it was asked for: its direction says so. */
+async function turnedTo(page, lang, first) {
+  if (lang === first || RTL.has(lang) === RTL.has(first)) return true;
+  return (await page.evaluate(() => getComputedStyle(document.documentElement).direction === "rtl")) === RTL.has(lang);
+}
+
 /** Every screen as each role that opens it, at 390×844 and 1280×900, in each language the product lists, each of its
  *  states too, with a record beside each picture: when it was taken, and the commit the site served. From the built
  *  product on a port of its own with a store of its own; or, with `site`, from the product's hosted test site
@@ -986,42 +1272,28 @@ const RTL = new Set(["ar", "fa", "he", "ur"]);
  *  not be written in a file (a signed link's token): {<screen id>: {<parameter>: <value>}}, used and never recorded.
  *  Its optional `findSamples(context, base, role)` gives the same for what only a signed-in person can find.
  *  Every other sample is written in brain/screens.json or given by the screens reader, for a made-up test record.
+ *  Playwright is the product's, else the copy NODE_PATH names. With `stale`, only those older than their screen's code.
  *
  *  The language is asked for by the cookie («langCookie») or the key of the browser's own storage («langStorage») that
  *  the screens reader or brain/office.json names. A language that cannot be asked for, a page that opened another page,
  *  a parameter with no sample: each is said, and kept in brain/shots/missed.json, so the map says it on the tile. */
-export async function shots(root, { only = [], site = null, missing = false } = {}) {
+export async function shots(root, { only = [], site = null, missing = false, stale = false } = {}) {
   const app = appDir(root);
   const settings = office(root);
   const { screens, facts, langs, covered } = await screensOf(root);
   const cookie = facts.langCookie ?? settings.langCookie;
   const storage = facts.langStorage ?? settings.langStorage;
-  const dir = join(root, settings.readers);
-  const file = ["mjs", "ts"].map((x) => join(dir, `signin.${x}`)).find((f) => existsSync(f));
-  const how = file ? await import(pathToFileURL(file).href) : {};
-  const signIn = how.default ?? (async () => {});
+  // what a picture may show: the product's own words (its word files) and its made-up data (its seed, its test
+  // accounts), as the reader names them; every other text, and every picture a person uploaded, is masked
+  const { how, madeUp } = await signInOf(root);
   const secrets = (await how.secrets?.()) ?? [];
   const kept = (await how.samples?.(root)) ?? {};
   const type = how.format === "jpeg" ? "jpeg" : "png";
-  // what a picture may show: the product's own words (its word files) and its made-up data (its seed, its test
-  // accounts), as the reader names them; every other text, and every picture a person uploaded, is masked
-  const madeUp = madeUpOf(root, how.madeUp);
   const ext = type === "jpeg" ? "jpg" : "png";
   // an error's words, with every value the reader holds (a kept sample too) and every address taken out
   const held = [...secrets, ...Object.values(kept).flatMap((x) => Object.values(x ?? {}))].map(String);
   const clean = (e) => held.reduce((s, v) => (v ? s.split(v).join("<value>") : s), String(e?.message ?? e)).replace(/https?:\/\/\S+/g, "<address>").split("\n")[0].slice(0, 200);
-  // the product's own Playwright: its app's, else its root's («playwright» or «@playwright/test»)
-  const { chromium } = (() => {
-    for (const from of [join(app, "package.json"), join(root, "package.json")])
-      for (const name of ["playwright", "@playwright/test"]) {
-        try {
-          return createRequire(from)(name);
-        } catch {
-          // the next place
-        }
-      }
-    throw new Error("no Playwright in the product («playwright» or «@playwright/test»)");
-  })();
+  const chromium = browserOf(root);
 
   const out = join(root, "brain", "shots");
   mkdirSync(out, { recursive: true });
@@ -1036,12 +1308,12 @@ export async function shots(root, { only = [], site = null, missing = false } = 
   };
   // what there is to take, as one list per role, width and language: each signs in once
   const groups = new Map();
-  const gapNames = new Set(covered.gaps.map((g) => g.name));
+  const wanted = new Set([...(missing ? covered.gaps.map((g) => g.name) : []), ...(stale ? covered.stale : [])]);
   for (const s of screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
     for (const slot of slotsOf(s, langs)) {
       const sample = { ...sampleOf(s, slot.role), ...(kept[s.id] ?? {}) };
       const param = paramsOf(s.path).find((k) => !sample[k]);
-      if (missing && !gapNames.has(slotName(slot))) continue;
+      if ((missing || stale) && !wanted.has(slotName(slot))) continue;
       if (s.waits) continue;
       if (param) miss(slot, { code: "sample", param }, `its path has the parameter [${param}] and no sample (brain/screens.json «sample», or the sign-in reader's samples)`);
       else if (slot.role === "no-role" && !how.noRole) miss(slot, { code: "failed", say: "the sign-in reader gives no person without a role" }, "the sign-in reader gives no person without a role");
@@ -1059,21 +1331,8 @@ export async function shots(root, { only = [], site = null, missing = false } = 
   let browser;
   try {
     if (!site && groups.size) {
-      const port = await freePort();
-      base = `http://127.0.0.1:${port}`;
-      server = spawn(process.execPath, [join(app, "node_modules", "next", "dist", "bin", "next"), "start", "--port", String(port), "--hostname", "127.0.0.1"], {
-        cwd: app,
-        env: { ...process.env, INBOX_FILE: join(mkdtempSync(join(tmpdir(), "brain-shots-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      await new Promise((ok, no) => {
-        let said = "";
-        server.stdout.on("data", (d) => {
-          said += d;
-          if (/Ready in/.test(said)) ok();
-        });
-        server.on("exit", (code) => no(new Error(`the product ended (${code})`)));
-      });
+      server = await startProduct(app);
+      base = server.base;
     }
     if (groups.size) browser = await chromium.launch();
     // what the site serves, for each picture's record
@@ -1081,17 +1340,7 @@ export async function shots(root, { only = [], site = null, missing = false } = 
     for (const g of groups.values()) {
       const context = await browser.newContext({ viewport: SIZES[g.width], deviceScaleFactor: 1 });
       try {
-        await how.prepare?.(context, base);
-        if (cookie) await context.addCookies([{ name: cookie, value: g.lang, url: base }]);
-        if (storage)
-          await context.addInitScript(([k, v]) => {
-            try {
-              localStorage.setItem(k, v);
-            } catch {
-              // a browser that keeps nothing stays in the first language: said below
-            }
-          }, [storage, g.lang]);
-        await signIn(context, base, g.role);
+        await readyContext(context, { how, base, role: g.role, lang: g.lang, cookie, storage });
         // the samples only a signed-in person can find (an id the test database made): used, and never recorded
         const found = how.findSamples ? ((await how.findSamples(context, base, g.role)) ?? {}) : {};
         for (const v of Object.values(found).flatMap((x) => Object.values(x ?? {}))) held.push(String(v));
@@ -1122,13 +1371,9 @@ export async function shots(root, { only = [], site = null, missing = false } = 
               miss(at, { code: "elsewhere", at: where }, `the product opened ${where} instead`);
               continue;
             }
-            // the page must really be in the language it was asked for: its direction says so
-            if (g.lang !== langs[0]) {
-              const rtl = await page.evaluate(() => getComputedStyle(document.documentElement).direction === "rtl");
-              if (rtl !== RTL.has(g.lang) && RTL.has(g.lang) !== RTL.has(langs[0])) {
-                miss(at, { code: "failed", say: `the page did not turn to «${g.lang}»` }, `the page did not turn to «${g.lang}»`);
-                continue;
-              }
+            if (!(await turnedTo(page, g.lang, langs[0]))) {
+              miss(at, { code: "failed", say: `the page did not turn to «${g.lang}»` }, `the page did not turn to «${g.lang}»`);
+              continue;
             }
             if (state?.press) {
               await page.getByRole("button", { name: typeof state.press === "object" ? state.press[g.lang] : state.press, exact: true }).first().click({ timeout: 10_000 });
@@ -1177,7 +1422,7 @@ export async function shots(root, { only = [], site = null, missing = false } = 
     }
   } finally {
     await browser?.close();
-    server?.kill();
+    server?.stop();
   }
   // why each slot has no picture, for the map's tiles: kept only for slots there still are
   const slots = new Set(screens.filter((x) => !x.dev).flatMap((s) => slotsOf(s, langs).map(slotName)));
@@ -1187,10 +1432,244 @@ export async function shots(root, { only = [], site = null, missing = false } = 
   return { made, missed: missedLines };
 }
 
-/** The two lines every closing check prints: the pictures of the screens' slots, and the screens' names. */
+// ── a sketch of a change: the real page, saved and stamped ───────────────────────────────────────────────────────────
+
+/** In the page: it as one file. Its styles, fonts and pictures are put inside it, its scripts and its links' targets are
+ *  taken out; and the marks of its frame (menu, head, side, logo), which the stamp names. A cover hides a text from eyes
+ *  only, and this is a file: what is covered is not in it, nor what no eye sees (names for a screen reader, notes, what a
+ *  list could also have chosen). */
+export async function savedInPage() {
+  const kept = new Map();
+  const asData = (url) => {
+    if (!kept.has(url))
+      kept.set(
+        url,
+        fetch(url)
+          .then((r) => (r.ok ? r.blob() : null))
+          .then((b) => b && new Promise((ok) => Object.assign(new FileReader(), { onload: (e) => ok(e.target.result) }).readAsDataURL(b)))
+          .catch(() => null),
+      );
+    return kept.get(url);
+  };
+  const inlined = async (css, from) => {
+    let out = css;
+    for (const [, u] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      if (/^(data:|#)/.test(u)) continue;
+      const d = await asData(new URL(u, from).href);
+      out = out.split(u).join(d ?? "data:,");
+    }
+    return out;
+  };
+  let css = "";
+  for (const sheet of [...document.styleSheets, ...(document.adoptedStyleSheets ?? [])]) {
+    let rules = [];
+    try {
+      rules = [...sheet.cssRules];
+    } catch {
+      continue; // a sheet of another origin cannot be read
+    }
+    css += `${await inlined(rules.map((r) => r.cssText).join("\n"), sheet.href || location.href)}\n`;
+  }
+  const doc = document.documentElement.cloneNode(true);
+  const live = [...document.documentElement.querySelectorAll("img, input, textarea, canvas")];
+  const copies = [...doc.querySelectorAll("img, input, textarea, canvas")];
+  for (const [i, el] of copies.entries()) {
+    const real = live[i];
+    if (el.tagName === "IMG") {
+      el.setAttribute("src", (!real.hasAttribute("data-brain-covered") && (real.currentSrc || real.src) ? await asData(real.currentSrc || real.src) : null) ?? "data:,");
+      for (const a of ["srcset", "sizes", "loading"]) el.removeAttribute(a);
+    } else if (el.tagName === "INPUT") real.type !== "password" && real.type !== "file" && el.setAttribute("value", real.value);
+    else if (el.tagName === "TEXTAREA") el.textContent = real.value;
+    else {
+      const picture = document.createElement("img");
+      try {
+        picture.src = real.toDataURL();
+      } catch {
+        picture.src = "data:,";
+      }
+      picture.className = real.className;
+      el.replaceWith(picture);
+    }
+  }
+  const blank = (s) => s.replace(/[^\s]/g, "•");
+  for (const el of doc.querySelectorAll("brain-cover, [data-brain-covered]")) {
+    if (/^(INPUT|TEXTAREA)$/.test(el.tagName)) {
+      if (el.tagName === "INPUT") el.setAttribute("value", "");
+      el.removeAttribute("placeholder");
+    }
+    if (!/^(IMG|VIDEO)$/.test(el.tagName) && !el.querySelector("*")) el.textContent = blank(el.textContent);
+    else for (const x of el.querySelectorAll("text, tspan, option")) if (!x.querySelector("*")) x.textContent = blank(x.textContent);
+  }
+  for (const [i, s] of [...document.documentElement.querySelectorAll("select")].entries()) {
+    const copy = doc.querySelectorAll("select")[i];
+    for (const [k, o] of [...copy.options].entries()) if (!s.options[k]?.selected) o.remove();
+  }
+  for (const el of doc.querySelectorAll("video, audio, title, meta:not([name=viewport]):not([charset])")) el.remove();
+  const notes = document.createTreeWalker(doc, NodeFilter.SHOW_COMMENT);
+  const gone = [];
+  while (notes.nextNode()) gone.push(notes.currentNode);
+  for (const x of gone) x.remove();
+  // what runs, what is fetched, and what names an address: none of it stays. A source's other sizes neither
+  for (const el of doc.querySelectorAll("script, style, link, noscript, template, base, iframe, object, embed, source, meta[http-equiv], nextjs-portal")) el.remove();
+  for (const el of doc.querySelectorAll("*"))
+    for (const a of [...el.attributes]) {
+      if (/^on/i.test(a.name)) el.removeAttribute(a.name);
+      else if (/^(alt|title|aria-label|aria-description|aria-valuetext|aria-roledescription|srcdoc|content)$/i.test(a.name) && el.tagName !== "META") el.removeAttribute(a.name);
+      // a mark the page's own styles read stays; any other may hold a person's name
+      else if (a.name.startsWith("data-") && a.value && !css.includes(`[${a.name}`)) el.setAttribute(a.name, "");
+      else if (/^(href|xlink:href)$/i.test(a.name) && !a.value.startsWith("#")) el.setAttribute(a.name, "#");
+      else if (/^(action|formaction|ping|poster)$/i.test(a.name)) el.removeAttribute(a.name);
+    }
+  for (const el of doc.querySelectorAll("[style*='url(']")) el.setAttribute("style", await inlined(el.getAttribute("style"), location.href));
+  const marks = new Set(["nav", "header", "aside"].filter((x) => document.querySelector(x)));
+  for (const el of document.querySelectorAll("body *")) for (const a of el.getAttributeNames()) if (/^data-[\w-]*(brand|logo|rail|sidebar|shell|frame)[\w-]*$/.test(a)) marks.add(a);
+  const style = document.createElement("style");
+  style.textContent = css;
+  (doc.querySelector("head") ?? doc).append(style);
+  return { html: doc.outerHTML, marks: [...marks].sort() };
+}
+
+const attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const STAMP = /<meta name="brain-snap" content="([^"]*)">/;
+
+/** A real page of the product, saved as one file into an order's folder: what a sketch of a change on that screen starts
+ *  from. It is covered as a picture is, and stamped with the screen, the role, the width, the language, the commit the
+ *  site served and the marks of its frame. A page that opened another page is not saved. */
+export async function snap(root, n, id, { role = null, width = 1280, lang = null, state = null, v = null, to = null, site = null } = {}) {
+  const settings = office(root);
+  const { screens, facts, langs } = await screensOf(root);
+  const s = screens.find((x) => x.id === id && !x.dev);
+  if (!s) throw new Error(`${id} is no screen of brain/map.json`);
+  if (!SIZES[width]) throw new Error("--width is 390 or 1280");
+  const as = role ?? s.roles[0];
+  if (!s.roles.includes(as)) throw new Error(`${as} does not open ${id}: ${s.roles.join(", ")} do`);
+  const l = lang ?? langs[0];
+  if (!langs.includes(l)) throw new Error(`the product has no «${l}»: ${langs.join(", ")}`);
+  const st = state ? s.states.find((x) => x.id === state && (x.query || x.press)) : null;
+  if (state && !st) throw new Error(`${id} has no state ${state} that can be opened (brain/screens.json «states»)`);
+  const name = to ?? `${id}.after.html`;
+  const rel = `brain/orders/${n}/${v ? `v${v}/` : ""}${name}`;
+  if (!SAVED_PAGE.test(`${v ? `v${v}/` : ""}${name}`)) throw new Error(`${name} is no name of a saved page`);
+  const link = linkOn(root, rel);
+  if (link) throw new Error(`refused: ${link} is a link, so nothing is written through it`);
+  const { how, madeUp } = await signInOf(root);
+  const cookie = facts.langCookie ?? settings.langCookie;
+  const storage = facts.langStorage ?? settings.langStorage;
+  const sample = { ...sampleOf(s, as), ...((await how.samples?.(root))?.[id] ?? {}) };
+  const chromium = browserOf(root);
+  const server = site ? null : await startProduct(appDir(root));
+  const base = site ?? server.base;
+  let browser;
+  try {
+    browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: SIZES[width], deviceScaleFactor: 1 });
+    await readyContext(context, { how, base, role: as, lang: l, cookie, storage });
+    Object.assign(sample, (await how.findSamples?.(context, base, as))?.[id] ?? {});
+    const none = paramsOf(s.path).find((k) => !sample[k]);
+    if (none) throw new Error(`its path has the parameter [${none}] and no sample (brain/screens.json «sample»)`);
+    const path = s.path.replace(/\[\[?(?:\.\.\.)?([^\]]+)\]\]?/g, (_, k) => encodeURIComponent(sample[k]));
+    const asked = [new URLSearchParams(Object.entries(sample).filter(([k]) => !paramsOf(s.path).includes(k))).toString(), st?.query].filter(Boolean).join("&");
+    const answer = await context.request.get(`${base}/brain/version.json`).catch(() => null);
+    const served = answer?.ok() ? ((await answer.json().catch(() => ({}))).sha ?? "") : "";
+    const page = await context.newPage();
+    await page.goto(`${base}${path}${asked ? `?${asked}` : ""}`, { waitUntil: "networkidle", timeout: 60_000 });
+    const landed = new URL(page.url()).pathname;
+    if (landed !== path && landed !== s.lands) throw new Error(`the product opened ${paramsOf(s.path).length ? "another page" : landed} instead: nothing was saved`);
+    if (!(await turnedTo(page, l, langs[0]))) throw new Error(`the page did not turn to «${l}»: nothing was saved`);
+    if (st?.press) {
+      await page.getByRole("button", { name: typeof st.press === "object" ? st.press[l] : st.press, exact: true }).first().click({ timeout: 10_000 });
+      await page.waitForLoadState("networkidle").catch(() => {});
+    } else await closeWhatOpened(page);
+    // covered, and covered again until the page draws nothing new: what is saved is the page as it then stands
+    let masked = 0;
+    for (let k = 0, late = 1; late; k++) {
+      if (k > 8) throw new Error("the page kept drawing itself again: nothing was saved");
+      late = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
+      masked += late;
+    }
+    const { html, marks } = await page.evaluate(savedInPage);
+    const stamp = `screen=${id} role=${as} width=${width} lang=${l} path=${s.path}${state ? ` state=${state}` : ""} served=${served || "unknown"} frame=${marks.join("|")}`;
+    const whole = `<!doctype html>\n${html.replace(/<head([^>]*)>/i, (h) => `${h}<meta charset="utf-8"><meta name="brain-snap" content="${attr(stamp)}">`)}\n`;
+    if (!STAMP.test(whole)) throw new Error("the page has no head to stamp: nothing was saved");
+    // the file itself is read once more: what must always be covered is in no word and no mark of it
+    const left = html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/data:[^"')\s]*/g, "").split(/[<>"]/).find((x) => alwaysCovered(x, madeUp));
+    if (left !== undefined) throw new Error("what must always be covered is still in the page: nothing was saved");
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), whole);
+    return { file: rel, bytes: Buffer.byteLength(whole), masked, stamp };
+  } finally {
+    await browser?.close();
+    server?.stop();
+  }
+}
+
+/** What shows that a saved page is not the product's own, or that it would run or fetch something; none: an empty list. */
+export function savedFaults(html, screens = null) {
+  const out = [];
+  const stamp = STAMP.exec(html)?.[1];
+  if (!stamp) out.push("it has no stamp, so nothing says it is the real page: begin from `brain.mjs snap`, and change that");
+  else {
+    const at = Object.fromEntries(stamp.split(" ").map((x) => [x.split("=")[0], x.slice(x.indexOf("=") + 1)]));
+    if (screens && !screens.has(at.screen)) out.push(`its stamp names ${at.screen}, which is no screen`);
+    const body = html.replace(STAMP, "").replace(/<style[\s\S]*?<\/style>/gi, "");
+    for (const m of (at.frame ?? "").split("|").filter(Boolean)) if (!(m.startsWith("data-") ? new RegExp(`\\s${m}[\\s=>]`) : new RegExp(`<${m}[\\s>]`, "i")).test(body)) out.push(`the product's own frame lost its «${m}»: keep its menu, its head and its logo`);
+  }
+  if (/<script\b/i.test(html)) out.push("it holds a script");
+  const reaches = /\s(?:src|href|action|poster)\s*=\s*["']?((?:https?:)?\/\/[^\s"'>]+)/i.exec(html) ?? /url\(["']?((?:https?:)?\/\/[^"')]+)/i.exec(html);
+  if (reaches) out.push(`it reaches outside: ${reaches[1].slice(0, 80)}`);
+  return out;
+}
+
+/** An order's folder held to the form of a sketch: each fault as one line. What eyes must judge is not here. */
+export async function sketchReview(root, n) {
+  const { files, screens, langs } = await screensOf(root);
+  const o = orders(root, files).find((x) => x.n === Number(n));
+  if (!o) return [`brain/orders/${n}/ is not there`];
+  const dir = `brain/orders/${o.n}/`;
+  const out = [];
+  const real = new Set(screens.filter((s) => !s.dev).map((s) => s.id));
+  if (!o.words) out.push("sketch.md is not there");
+  else {
+    if (!o.base) out.push("sketch.md: no line «Base: <commit>»: nobody can tell later whether the screen changed since it was drawn");
+    for (const id of o.looksAt) if (!real.has(id) && !(o.sketch?.screens ?? []).some((s) => s.id === id) && !/^(none|—|-)$/i.test(id)) out.push(`sketch.md: «Screens touched» names ${id}, which is no screen`);
+    if (!o.checks.length) out.push("sketch.md: no check under «## Checks»");
+  }
+  const own = (o.sketch?.screens ?? []).filter((s) => s.id);
+  for (const s of own) {
+    if (!s.named) out.push(`sketch.json: ${s.id} has no title`);
+    if (s.replaces && !real.has(s.replaces)) out.push(`sketch.json: ${s.id} replaces ${s.replaces}, which is no screen`);
+    if (!s.replaces && real.has(s.id)) out.push(`sketch.json: the new screen ${s.id} has the id of a real one`);
+  }
+  if (own.length && !own.some((s) => s.replaces) && !(o.sketch.arrows ?? []).some((a) => real.has(a.from) || real.has(a.to))) out.push("sketch.json: no arrow ties it to a real screen");
+  // each picture exists at both widths and in every language; a change has its «before» too
+  const slots = new Set(o.pictures.map((p) => `${p.v}|${p.screen}|${p.state}|${p.view}|${p.width}|${p.lang}`));
+  const gaps = new Map();
+  for (const p of o.pictures)
+    for (const w of [390, 1280]) for (const l of langs) if (!slots.has(`${p.v}|${p.screen}|${p.state}|${p.view}|${w}|${l}`)) gaps.set(`${p.v > 1 ? `v${p.v}/` : ""}${p.screen}.${p.state}.${p.view}.${w}.${l}.png`, true);
+  for (const g of gaps.keys()) out.push(`no picture ${g}`);
+  for (const s of own) {
+    const of = o.pictures.filter((p) => p.screen === s.id || p.screen === s.replaces);
+    if (!of.some((p) => p.view === "after")) out.push(`${s.id}: no picture of it after the change`);
+    if (s.replaces && !of.some((p) => p.view === "before")) out.push(`${s.id}: no picture of ${s.replaces} as it is today`);
+  }
+  // the saved pages: the product's own, and each change of the sketch marked on one of them
+  const pages = files.filter((f) => f.startsWith(dir) && SAVED_PAGE.test(f.slice(dir.length))).map((f) => [f.slice(dir.length), read(join(root, ...f.split("/"))) ?? ""]);
+  for (const [f, html] of pages) for (const w of savedFaults(html, real)) out.push(`${f}: ${w}`);
+  if (pages.length)
+    for (const s of own.filter((x) => x.replaces)) {
+      const its = pages.filter(([f, html]) => STAMP.exec(html)?.[1].split(" ").includes(`screen=${s.replaces}`) || f.replace(/^v\d+\//, "").startsWith(`${s.id}.`));
+      (s.changes ?? []).forEach((c, i) => {
+        const k = c.n ?? i + 1;
+        if (its.length && !its.some(([, html]) => new RegExp(`\\sdata-change=["']?${k}["'\\s>]`).test(html))) out.push(`${its[0][0]}: change ${k} of ${s.id} is marked nowhere (data-change="${k}" on the element it changes)`);
+      });
+    }
+  return out;
+}
+
+/** The lines every closing check prints: the pictures of the screens' slots, the screens' names, and the modules'. */
 export const countLines = (c) => [
   `pictures: ${c.pictures} of ${c.of} (each role that opens a screen × 390 and 1280 × each language)${c.waits ? `; ${c.waits} wait for a person` : ""}; ${c.withNone.length} of ${c.screens} screens have none`,
-  `names: ${c.named} of ${c.screens} screens named in each language`,
+  `names: ${c.named} of ${c.screens} screens named in each language; ${c.modulesNamed} of ${c.modules} modules`,
 ];
 const whyWords = (w) =>
   w.code === "sample" ? `needs a sample for [${w.param}]` : w.code === "waits" ? `waits for a person: ${w.say.en ?? Object.values(w.say)[0]}` : w.code === "elsewhere" ? `the product opened ${w.at} instead` : w.code === "failed" ? w.say : "not taken yet: run brain shots";
@@ -1236,18 +1715,41 @@ export async function main(argv, { cwd = process.cwd(), say = console.log } = {}
     for (const g of c.gaps) (by[`${g.screen}: ${whyWords(g.why)}`] ??= []).push(`${g.role} ${g.width} ${g.lang}`);
     for (const [k, v] of Object.entries(by)) say(`  ${k} (${v.length})`);
     if (c.unnamed.length) say(`  no name in each language: ${c.unnamed.join(", ")}`);
+    if (c.modulesUnnamed.length) say(`  modules with no name in each language (a warning): ${c.modulesUnnamed.join(", ")}`);
+    if (c.stale.length) say(`  older than their screen's code (a warning): ${c.stale.length} pictures of ${[...new Set(c.stale.map((x) => x.split(".")[0]))].join(", ")}: take them again with brain shots --stale`);
     const ok = c.share >= share && !c.unnamed.length;
     say(ok ? `done: ${Math.round(c.share * 100)} % of the pictures that can be taken, and every screen named` : `not done: ${Math.round(c.share * 100)} % of the pictures that can be taken (${Math.round(share * 100)} % is asked for)${c.unnamed.length ? `, and screens without their names: ${c.unnamed.length}` : ""}`);
     return ok ? 0 : 1;
   }
+  if (command === "memory") {
+    const { data } = await build(root);
+    say(rest.includes("--json") ? JSON.stringify(data["brain.json"], null, 2) : data["brain.md"]);
+    return 0;
+  }
+  const value = (name) => (rest.includes(name) ? (rest[rest.indexOf(name) + 1] ?? "") : null);
+  if (command === "snap" || command === "sketch") {
+    if (!/^\d+$/.test(rest[0] ?? "") || (command === "snap" && !rest[1])) {
+      say("brain snap <order> <screen id> [--role <role>] [--width 390|1280] [--lang <xx>] [--state <id>] [--v <k>] [--to <name>.html] [--site] · brain sketch <order>");
+      return 2;
+    }
+    if (command === "sketch") {
+      const faults = await sketchReview(root, rest[0]);
+      say(faults.length ? `brain sketch #${rest[0]}: ${faults.length} to mend` : `brain sketch #${rest[0]}: its form is whole. What it shows is for eyes to judge`);
+      for (const f of faults) say(`  ${f}`);
+      return faults.length ? 1 : 0;
+    }
+    const r = await snap(root, Number(rest[0]), rest[1], { role: value("--role"), width: Number(value("--width") ?? 1280), lang: value("--lang"), state: value("--state"), v: value("--v"), to: value("--to"), site: rest.includes("--site") ? office(root).testSite || null : null });
+    say(`brain snap: ${r.file} (${Math.round(r.bytes / 1024)} KB, ${r.masked} covered): ${r.stamp}`);
+    return 0;
+  }
   if (command === "shots") {
     const onSite = rest.includes("--site");
-    const r = await shots(root, { only: rest.filter((x) => !x.startsWith("--")), missing: rest.includes("--missing"), site: onSite ? office(root).testSite || null : null });
+    const r = await shots(root, { only: rest.filter((x) => !x.startsWith("--")), missing: rest.includes("--missing"), stale: rest.includes("--stale"), site: onSite ? office(root).testSite || null : null });
     say(`brain shots: ${r.made.length} pictures in brain/shots/, from ${onSite ? "the test site" : "a local build"}${r.missed.length ? `; ${r.missed.length} not taken:` : ""}`);
     for (const m of r.missed) say(`  ${m}`);
     return r.missed.length ? 1 : 0;
   }
-  say("brain generate [--data] · brain data · brain check [--strict] · brain done [--share 0.8] · brain shots [--site] [--missing] [<screen id>…]");
+  say("brain generate [--data] · brain data · brain check [--strict] · brain done [--share 0.8] · brain shots [--site] [--missing] [--stale] [<screen id>…] · brain snap <order> <screen id> · brain sketch <order> · brain memory [--json]");
   return 2;
 }
 
