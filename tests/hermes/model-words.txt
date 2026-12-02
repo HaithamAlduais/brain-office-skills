@@ -1,0 +1,54 @@
+# Words no role text may hold (a whole word or phrase, any case): a model's or a maker's name, an app's or its tool's
+# name, a reasoning or sampling setting, one maker's prompt markup. When the AI improves, only the models change: one
+# line per role in the settings. This list grows each time a word slips in.
+OpenAI
+ChatGPT
+GPT
+Codex
+Anthropic
+Claude
+Opus
+Sonnet
+Haiku
+Gemini
+Moonshot
+Kimi
+Zhipu
+Z.ai
+GLM
+DeepSeek
+Qwen
+Alibaba
+MiniMax
+Doubao
+ByteDance
+Llama
+Mistral
+Grok
+Nous
+Hermes
+OpenRouter
+Docker
+kanban_complete
+kanban_block
+kanban_create
+needs_input
+read_file
+write_file
+search_files
+skill_manage
+vision_analyze
+execute_code
+delegate_task
+browser_navigate
+todo_write
+think hard
+think step by step
+ultrathink
+reasoning_effort
+reasoning effort
+temperature
+max_tokens
+context window
+token budget
+<thinking>
