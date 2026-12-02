@@ -1,0 +1,2 @@
+# The same files run on Windows and on Linux: Unix line ends everywhere, whatever a person's git settings say.
+* text eol=lf

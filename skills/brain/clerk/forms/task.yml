@@ -1,0 +1,46 @@
+# The issue form of a life repository: copy it to .github/ISSUE_TEMPLATE/task.yml
+# there. Only the title is needed. Each box's label is spelled exactly as the line it stands for, so the
+# clerk reads what is typed in it; GitHub writes «_No response_» under a box left empty.
+name: Task
+description: One thing to do. Only the title is needed.
+body:
+  - type: input
+    id: minutes
+    attributes:
+      label: Minutes
+      description: About how many minutes it takes, a whole number. Empty counts as 30.
+  - type: input
+    id: start
+    attributes:
+      label: Start
+      description: YYYY-MM-DD. Not before this day. Empty to begin now.
+  - type: input
+    id: deadline
+    attributes:
+      label: Deadline
+      description: YYYY-MM-DD. Done by this day. Empty when there is none.
+  - type: input
+    id: per-day
+    attributes:
+      label: Per day
+      description: The most minutes of it on one day. Empty to let the clerk choose.
+  - type: input
+    id: repeat
+    attributes:
+      label: Repeat
+      description: daily, or days like sat mon wed. Add the label repeat too, and its first day in From.
+  - type: input
+    id: from
+    attributes:
+      label: From
+      description: YYYY-MM-DD. The first day of a repeat.
+  - type: input
+    id: until
+    attributes:
+      label: Until
+      description: YYYY-MM-DD. The last day of a repeat. Empty for no end.
+  - type: input
+    id: follow-up
+    attributes:
+      label: Follow-up
+      description: YYYY-MM-DD. When to look again at a task that waits for someone (with the label waiting).
