@@ -26,7 +26,7 @@ function scratch() {
   put(root, "app/app/brain/[[...slug]]/route.ts", "export function GET() {}\n");
   put(root, "app/app/brain/designsystem/live/page.tsx", "export default function Live() { return null; }\n");
   put(root, "app/node_modules/x/page.tsx", "ignored\n");
-  put(root, "brain/readers/screens.mjs", `export default () => ({ languages: ["en", "ar"], product: { en: "P", ar: "ب" }, screens: {
+  put(root, "brain/readers/screens.mjs", `export default () => ({ languages: ["en", "ar"], product: { en: "P", ar: "ب" }, modules: { home: { names: { en: "Home", ar: "الرئيسية" } }, list: { names: { en: "Lists", ar: "القوائم" } } }, screens: {
     "/": { module: "home", roles: ["public"], names: { en: "Home", ar: "الرئيسية" }, states: [{ id: "one", en: "one", ar: "واحدة" }] },
     "/list": { module: "list", roles: ["member"], names: { en: "List", ar: "القائمة" }, states: [] },
     "/list/[id]": { module: "list", roles: ["member"], names: { en: "One", ar: "واحد" }, states: [], sample: { id: "a1" } } } });\n`);
@@ -204,7 +204,7 @@ test("the pages' words: both languages hold the same keys, none empty, the Arabi
   assert.deepEqual(Object.keys(words).sort(), ["ar", "en"]);
   assert.deepEqual(Object.keys(words.ar).sort(), Object.keys(words.en).sort());
   // a sentence said to a chat, a language's own name and a place of a value are the same in both
-  const same = new Set(["lang_en", "lang_ar", "sayAccept", "sayAcceptV", "sayChange"]);
+  const same = new Set(["lang_en", "lang_ar", "sayAccept", "sayAcceptV", "sayChange", "sayAt", "say_keep", "say_change", "say_retire"]);
   for (const [k, v] of Object.entries(words.ar)) {
     assert.ok(v.trim(), `ar.${k} is empty`);
     assert.ok(words.en[k].trim(), `en.${k} is empty`);
@@ -314,7 +314,7 @@ test("a journey's title shows the half of the page's language, and a title in on
   assert.equal(make("en")(both), "The borrowing journey (golden)");
   assert.equal(make("ar")("Coming back, and leaving"), "Coming back, and leaving");
   assert.equal(make("ar")({ en: "Join", ar: "الانضمام" }), "الانضمام");
-  for (const use of ["auto(cut(titleOf(j.title), 28))", "esc(titleOf(j.title))", "auto(titleOf(j.title))"]) assert.ok(PAGE.includes(use), use);
+  for (const use of ["cut(titleOf(j.title), max)", "esc(titleOf(j.title))", "journeyName(j, 28)"]) assert.ok(PAGE.includes(use), use);
   assert.ok(!/[^f(]\(j\.title\)|\bj\.title, 28/.test(PAGE.replace(/titleOf\(j\.title\)/g, "")), "no journey title shown raw");
 });
 

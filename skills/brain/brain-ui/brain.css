@@ -60,11 +60,15 @@ button{font:inherit;cursor:pointer;color:inherit}
 .main.full{max-width:none;padding:0}
 @media (min-width:900px){
   #tabs{position:static;border:0;background:transparent;padding:0;flex:none;gap:2px}
-  #tabs a{flex-direction:row;font-size:14px;padding:6px 10px;gap:6px;min-height:36px}
+  /* each tab as wide as its own word: shares of one width cut the long words while there is room */
+  #tabs a{flex:none;flex-direction:row;font-size:14px;padding:6px 10px;gap:6px;min-height:36px}
+  #top{flex:1 1 60px}
   #tabs svg{width:18px;height:18px}
   .main{padding-block-end:40px}
   .main.full{padding:0}
 }
+@media (min-width:900px) and (max-width:1339px){#ver{display:none}#tabs a{padding:6px 8px}}
+@media (min-width:900px) and (max-width:1139px){.brand span,#tabs svg{display:none}}
 @media (max-width:899px){
   .brand span,#ver{display:none}
   .topin{gap:6px;padding-inline:12px}
@@ -85,7 +89,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .hero h3{font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
 .tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-.tile{display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow)}
+.tile{display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow)}
 .tile:hover{border-color:var(--brand)}
 .list{display:grid;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-block-end:12px}
 .row{display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;color:var(--ink);border-block-end:1px solid var(--line);min-height:52px}
@@ -244,8 +248,31 @@ a.row:hover{background:var(--bg)}
 .frame.sketch{border:2px dashed var(--sk)}
 .frame .cap{display:block;padding:5px 8px;font-size:12px;height:40px;overflow:hidden;text-decoration:none;color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
 .frame .cap code{color:var(--muted);font-size:10px}
-.frame .dots{position:absolute;inset-block-start:6px;inset-inline-end:6px;background:var(--panel);border-radius:999px;padding:3px 5px;box-shadow:var(--shadow)}
-.frame .badges{position:absolute;inset-block-start:6px;inset-inline-start:6px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;z-index:2}
+/* a tile's head: over its picture, never on it */
+.frame .bar{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--panel);border-block-end:1px solid var(--line);overflow:hidden}
+.frame .bar .dots{margin-inline-start:auto;flex:none}
+.frame .bar .badge{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mark{display:inline-flex;align-items:center;border:1px solid var(--sk);background:var(--sk-soft);color:var(--sk);font:700 11px/1 var(--sans);border-radius:999px;padding:3px 6px;flex:none;direction:ltr}
+.world.desk .mark{font-size:14px;padding:4px 8px}
+.old{color:var(--warn-ink)!important}
+.id{color:var(--muted);font-size:.8em;font-weight:400;direction:ltr;unicode-bidi:isolate}
+.sign{display:inline-block;width:8px;height:8px;flex:none;vertical-align:baseline}
+.sign.seen{background:#12905f;border-radius:50%}
+.sign.from-code{background:var(--muted)}
+.sign.by-a-person{background:var(--brand);transform:rotate(45deg) scale(.85)}
+.sign.sketch{border:2px solid var(--sk);border-radius:50%}
+.sign.unproven{border:2px solid var(--warn-ink)}
+.signs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-block:16px 0}
+.tile .bar{display:block;height:6px;border-radius:999px;background:var(--code);overflow:hidden}
+.tile .bar i{display:block;height:100%;background:var(--brand)}
+.tile .pill{justify-self:start;white-space:normal}
+.tiles.in{margin-top:12px}
+.pill.dec{border:1px solid var(--line)}
+.pill.dec.keep{background:var(--wr);color:var(--wr-ink)}
+.pill.dec.change{background:var(--soft);color:var(--brand-ink)}
+.pill.dec.retire{background:var(--warn);color:var(--warn-ink)}
+bdi{unicode-bidi:isolate}
+.two .quiet{font-size:13px;padding:8px 4px}
 .badge{border:0;background:var(--sk);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;box-shadow:0 1px 3px rgba(0,0,0,.25);white-space:nowrap}
 .badge.lang{background:var(--warn);color:var(--warn-ink)}
 .thumb>.badge.lang{position:absolute;inset-block-start:6px;inset-inline-start:6px}
@@ -253,7 +280,6 @@ a.row:hover{background:var(--bg)}
 .mapbar.count{position:static;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .legend .badge{display:inline-block}
 .frame,.frame a,.thumb{text-decoration:none}
-.frame .noshot{padding-block-start:38px}
 .frame .cap{height:56px;display:grid;align-content:center;gap:2px}
 .frame .cap b,.frame .cap code,.frame .cap .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .frame .cap .sub{color:var(--muted);font-size:11px;margin:0}
@@ -262,7 +288,7 @@ a.row:hover{background:var(--bg)}
 .world.desk .frame .cap{height:66px;font-size:18px;padding:6px 12px}
 .world.desk .frame .cap code,.world.desk .frame .cap .sub{font-size:14px}
 .world.desk .badge{font-size:15px;padding:4px 12px}
-.world.desk .noshot{font-size:16px;padding:44px 16px 12px}
+.world.desk .noshot{font-size:16px;padding:12px 16px}
 .world.desk .noshot b{font-size:18px}
 .world.desk .dot{width:13px;height:13px}
 svg.edges{position:absolute;inset-block-start:0;left:0;overflow:visible;pointer-events:none}

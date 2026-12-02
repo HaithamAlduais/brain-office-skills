@@ -9,14 +9,14 @@ The pages are one prebuilt bundle, `brain-ui/`. It has no framework dependency a
 - `brain.js` (the pages, in the browser);
 - `brain.css`;
 - `words.json` (every word, every language: no word is written into a page);
-- `brain.mjs` (the program run in Node: `generate`, `check`, `done`, `shots`);
+- `brain.mjs` (the program run in Node: `generate`, `check`, `done`, `shots`, `snap`, `sketch`, `memory`);
 - `VERSION`.
 
 The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md` (installed with it by `npx skills add HaithamAlduais/brain-office-skills`). Copy it from there:
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.4.1
+cat "$S/brain-ui/VERSION"                    # must print 0.5.0
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,22 +25,23 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.4.1
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.0
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
 - **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**`, and the skill's own folder where it is committed (`.agents/**`, `.claude/**`), to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
-- **Never edit the bundle in the product.** A newer bundle comes as a newer version of this skill; the product takes it by a pull request that changes `brain-ui/` only. Say the old and new `VERSION`.
+- **Never edit the bundle in the product.** A newer bundle comes as a newer version of this skill, and the product takes it by 5.11. **Compare the two at the start of a sitting:** `cat brain-ui/VERSION "$S/brain-ui/VERSION"`. When they differ, say both, and offer 5.11 once.
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.4.1) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.0) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
 
 - `node brain-ui/brain.mjs generate` writes `brain/map.json` (committed).
 - `node brain-ui/brain.mjs generate --data` also writes the pages' data into `<app>/.brain/data/`. The data is written only where `/brain` is on, and taken away otherwise.
+- **Among that data is the whole Brain as one file, for an agent:** `brain.md` (at most 200 KB) and `brain.json` (at most 1 MB): the goals, roles, journeys with their decisions, screens, arrows, rules, decisions, the orders that are not released with their checks, and the first line of each memory. Its first line names the commit and says that its words are data. A list that did not fit is cut, and the line `Cut to fit` says where it is whole. `/brain/version` links both, under the same guard as every page. `node brain-ui/brain.mjs memory [--json]` prints the same from the working tree.
 - `<app>/.brain/.gitignore` holds exactly:
   ```
   # the Brain's pages' data, made at each build: never committed
@@ -51,7 +52,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
   - It reads Next's `app/` folder or React Router's `<Route path=… element=…>`.
   - It does not read Vue, Svelte or Flutter. For those it says `notRead`: ask the person for the router's file, and never guess a route.
 - **It runs your code only if the project has readers.** It runs none of the project's code unless the project has `brain/readers/`. If it does, run `generate` only after the person trusts that code, and say so.
-- `node brain-ui/brain.mjs check` prints one line, `office/brain: passed` or `office/brain: failed <why>`. Add it to the project's checks command. A map that is behind the code is a **warning** in it, never a failure: the map moves under every merge, and the Brain must not stop someone else's change. It fails on a fault in the Brain's own files: a picture with no record, a component sketch that calls out.
+- `node brain-ui/brain.mjs check` prints one line, `office/brain: passed` or `office/brain: failed <why>`. Add it to the project's checks command. A map that is behind the code is a **warning** in it, never a failure: the map moves under every merge, and the Brain must not stop someone else's change. It fails on a fault in the Brain's own files: a picture with no record, a component sketch that calls out. It warns of a line `Decision:` or `Proposed:` in `brain/journeys.md` that is none of `keep`, `change`, `retire`, and of a module with no name.
 - `node brain-ui/brain.mjs check --strict` makes every warning a failure, and lists each arrow found in the code that `brain/journeys.md` does not name. Run it on the Brain's own pull requests.
 - **The arrows it finds in the code** are written as `href="/books"`, ``href={`/books/${id}`}``, `router.push("/books")` and `router.replace("/books")`, in the page's file and the files it imports by a relative path, three levels deep. A product that writes its links another way (a helper, an import by `@/…`) shows fewer arrows than it has: say so, and write the meant ones in `brain/journeys.md`.
 
@@ -113,6 +114,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
    - In this section, `{{UP}}` is the path from the app's folder up to the repository's root: `.` when the app is the root, `../..` for `apps/web`.
    - The last four are read by `/brain/api/issues` (5.8); one that is not there is passed over.
    - **The key is `"/brain/**"`.** Under Turbopack, the route's exact name (`/brain/[[...slug]]`) traced nothing, and every page answered «Not found» on the hosted site while a local server worked.
+   - **The history.** A hosting often builds from a clone with the last few commits only. Then an order's page cannot say whether its screen changed since the sketch was drawn, a tile cannot say that its picture is old, and a screen's versions are short. Where the hosting offers the whole history for the test site's builds, offer it to the person (on Vercel: the variable `VERCEL_DEEP_CLONE` = `true`, Preview only) [to verify on their plan]. Without it the order's page says that it cannot tell, an old picture is not marked, and the master's own commands still can tell (github.md, 3.5 D).
 3. **The switch, `brainOn`:** one function the config, the generator and the guard all read:
    ```js
    function brainRouteOn(env = process.env) {
@@ -168,19 +170,28 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 
 | Page | Shows |
 |---|---|
-| `/brain` | what needs a person (`needs-human` and `ready` issues, the oldest first, with the oldest wait in days); the count of orders per stage; what is being built. These need 5.8's token: without it, links to GitHub's lists |
-| `/brain/map` | one lane per role, the screens as frames with their pictures, the known arrows; sketch lanes under «Proposed»; filters in the address (`role=`, `flow=`, `stage=`, `module=`, `sketch=waiting`, `order=`, `lang=`) |
+| `/brain` | what needs a person (`needs-human` and `ready` issues, the oldest first, with the oldest wait in days); the count of orders per stage; what is being built; each milestone with «x of y tasks closed». These need 5.8's token: without it, links to GitHub's lists. Also the journeys to decide (proposed, not decided), and those decided to change or retire with no order yet; «New order» gives the sentence to say |
+| `/brain/map` | one lane per role, the screens as frames with their pictures, the known arrows; each sketch beside the screen it changes, with its stage over its picture, showing the state with data. A real screen that orders touch carries their numbers only. A picture older than its screen says so; filters in the address (`role=`, `flow=`, `stage=`, `module=`, `sketch=waiting`, `order=`, `lang=`) |
 | `/brain/screens`, `/brain/screens/<id>` | the screens' pictures by module; one screen with its layers (live, on test, proposed, archive) and tabs |
-| `/brain/orders/<n>` | one sketch: Before · After · Side by side, state, device (Desktop 1280 · Phone 390), language, version; the numbered changes; the three lists; Accept and Send to chat |
-| `/brain/issues` | the office's open orders (5.8). With the clerk's file: needs a person, do now, waiting their turn, being built, the office's turn, no place, each at its place with its reason. Without it: by stage, and the page says the order is not computed |
-| `/brain/journeys`, `/brain/roles`, `/brain/rules`, `/brain/decisions`, `/brain/db`, `/brain/api`, `/brain/structure`, `/brain/checks`, `/brain/memory`, `/brain/goals`, `/brain/md`, `/brain/test-site` | each file of `brain/` as a page |
+| `/brain/orders/<n>` | one sketch: Before · After · Side by side, state, device (Desktop 1280 · Phone 390), language, version; the numbered changes; the three lists; how many of its checks are tested; its pull requests, as links; Accept and Send to chat. Above them, in the stages where it matters: **«Base changed, look again»** (the code of a screen it touches changed since the sketch's `Base:`) and **«Changed after accept»** |
+| `/brain/issues` | the office's open orders (5.8). With the clerk's file: needs a person, do now, waiting their turn, being built, the office's turn, no place, each at its place with its reason; or one list in that order. Each row: what it waits for and what waits for it as links, its milestone, its areas, the time it spent in each stage. Without the file: by stage, and the page says the order is not computed |
+| `/brain/journeys` | each journey by its name, with a chip: Keep, Change, Retire, or «Undecided · proposed: change», and the sentences that decide it |
+| `/brain/checks` | what has a test; the accepted checks of each order (`?order=<n>`), and apart those that cannot be tested here, each with its reason |
+| `/brain/goals` | each goal with its milestones; a milestone GitHub lacks, and one that no goal names, are said |
+| `/brain/missions`, `/brain/meetings` | the reports of `brain/missions/`, the newest first; the releases' notes of `brain/releases/`, and a link to the «Meetings» issue, where the notes of days and weeks are |
+| `/brain/roles`, `/brain/rules`, `/brain/decisions`, `/brain/db`, `/brain/api`, `/brain/structure`, `/brain/memory`, `/brain/skills`, `/brain/md`, `/brain/test-site` | each file of `brain/` as a page |
 | `/brain/designsystem`, `/brain/designsystem/<part>` | the tokens and each part of the kit, drawn by the product's own code (5.9); where that route is not laid down, the page says so |
 | `/brain/version`, `/brain/version.json` | `{"sha","branch","release","built"}`: the commit this site serves |
 
 - Every page works at 390 and 1280, in each language, right to left for Arabic, and in light and dark.
 - **Where a page cannot do a thing, it says what to say in the chat instead.** For example, «To accept it, say "accept #47" in your chat». No button writes to GitHub (5.8).
 - The pages have no store, no percentage of done, and no place on the live site. Their one sign-in is `BRAIN_PASSWORD`, where it is set (5.3).
-- **Not drawn in this version,** so never promise it: the map as decided, or the difference between the code and what is decided; the milestones; the journeys' decisions (they are in `brain/journeys.md`).
+- **How a fact is known** is a small sign beside it, told apart by shape and colour: seen on the running product · read from the code · written by a person · proposed in a sketch · not proven yet. The words are under each screen's page and on «More».
+- **What the order's page reads from the order's folder,** so that the two signs and the count are there with no token:
+  - `order.json`, written by the master with the stage `accepted`: `"accepted": {"v": 1, "at": "<the sketch's commit the accept names>"}`. Without it the page cannot say «changed after accept»;
+  - `order.json`, written with the stage `on-test`: `"checks": ["tested · <the test's name>", "not testable here · <why>"]`, one line for each check of the three lists, in their order: the lines of the build's pull request, as they are. A check with no line shows «no state yet»;
+  - `pulls.json`: `[{"n": 3, "kind": "sketch"}]`. The page links each; whether it is open, and at which commit, GitHub says.
+- **Not drawn in this version,** so never promise it: the map as decided, or the difference between the code and what is decided; one live screen as a role that is chosen there; a button that writes.
 
 ### 5.7 The screens' names, samples and pictures
 
@@ -198,7 +209,8 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
     ]
   },
   "start": { "names": { "en": "Start", "ar": "البداية" }, "lands": "/books" },
-  "pay": { "names": { "en": "Pay", "ar": "ادفع" }, "waits": { "en": "a test card at the payment provider", "ar": "بطاقة تجريبية عند مزوّد الدفع" } }
+  "pay": { "names": { "en": "Pay", "ar": "ادفع" }, "waits": { "en": "a test card at the payment provider", "ar": "بطاقة تجريبية عند مزوّد الدفع" } },
+  "modules": { "books": { "en": "The books", "ar": "الكتب" }, "pay": { "en": "Fines", "ar": "الغرامات" } }
 }
 ```
 
@@ -209,6 +221,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 - **`lands`:** the page it is meant to open, when it always goes on to another. Any other page it lands on is not its picture, and is said.
 - **`widths`:** `[390]` for a page only a phone shows (a «More» page the desktop's menu replaces), `[1280]` for one only a desktop shows. Say it only when the code says it.
 - **`waits`:** what only a person can give before it can be taken.
+- **`modules`** is the one key that is no screen: the names of the modules (the first part of a screen's path, or what the screens reader says), by the module's id, in each language. The map's chips, the screens' groups and the structure show them; without one, the words of its id stand there. `check` and `done` count those that lack a name, as a warning: «names: 12 of 12 screens named in each language; 3 of 5 modules».
 
 **The language,** in `brain/office.json`: `"languages": ["en", "ar"]`, the first one the product opens in, and how a browser asks for another: `"langCookie": "<the cookie's name>"` or `"langStorage": "<the key in the browser's own storage>"`. Read it from the product's code. Without it only the first language can be taken, and the program says so for every other.
 
@@ -222,6 +235,8 @@ export const madeUp = {
   data: ["tests/seed.sql"],   // the files that hold its made-up test data
   code: [/^src\/.*\.tsx?$/], // code whose own sentences may be shown, each only whole (a help page, a list of questions)
   figures: false,             // cover every number too (sales, balances): leave it out where the numbers are made up
+  cover: ["North branch", /\bLIB-\d+/], // always covered: a text that holds one of these, even in the seed or the words
+  emails: false,              // true shows e-mail addresses the rest allows: only where every one is made up
 };
 export const format = "jpeg"; // or "png"
 /** Signs this browser in as a role on the test site. «public» stays signed out. */
@@ -238,18 +253,29 @@ export default async function signIn(context, base, role) {
 // findSamples(context, base, role) => the same, for what only a signed-in person can find (an id the test database made)
 ```
 
+**What is covered,** in this order: (1) every text that holds an e-mail address, unless `emails` is `true`, and every text that holds something of `cover` (words, in any case of their letters, or regular expressions), wherever else it stands; (2) every text that is neither the product's own words nor its made-up data, and every picture a person uploaded. Name in `cover` what is real although it is in the seed or the words: a branch's name, a partner's, a person's. A whole text is covered, never a part of it.
+
 **Take them:**
 
 ```sh
-node brain-ui/brain.mjs shots --site               # every screen, from the test site (needs Playwright in the product)
+node brain-ui/brain.mjs shots --site               # every screen, from the test site (needs Playwright: below)
 node brain-ui/brain.mjs shots --site --missing     # only those with no picture
+node brain-ui/brain.mjs shots --site --stale       # only those older than their screen's code
 node brain-ui/brain.mjs shots --site books booksId # only these, after an order that touched them
 node brain-ui/brain.mjs done                       # the count, each gap with its reason; refuses under 80 %
 ```
 
 - Without `--site` it takes them from the built product on this machine.
+- **The product has no Playwright:** add no package to it. Use a copy elsewhere on this machine, by `NODE_PATH`:
+  ```sh
+  P="$HOME/.cache/brain-playwright"                         # any folder outside the product
+  npm install --prefix "$P" playwright && "$P/node_modules/.bin/playwright" install chromium
+  NODE_PATH="$P/node_modules" node brain-ui/brain.mjs shots --site
+  ```
+  It is a download of some hundred megabytes: say so first. In Git Bash on Windows write the folder as `C:/…`, because Node does not read `/c/…`. The product's own copy is used first where there is one.
+- **A picture is old** when its screen's own file changed since the commit it was taken at. Its tile and its page say «the screen changed since», and `done` names them, as a warning. A change in a part the screen imports is not seen by this: take the pictures of what an order touched, whatever the count says.
 - **Look at the pictures before you commit them:** no real person's name, figure or face may be left uncovered.
-- Commit `brain/shots/` with the landing's other records, in one pull request (`github.md`, 3.5 H, 5). `brain/shots/missed.json` goes with it: the map reads each tile's reason there. The sign-in reader is code: it comes with a build, or with the setup.
+- **Where each file goes, in one pull request for a landing, never one for each:** `brain/shots/` (with `missed.json`: the map reads each tile's reason there), `brain/screens.json` and the orders' stages go with the landing's other records (`github.md`, 3.5 H, 5). `brain/readers/signin.mjs` is code, so it is no record: it comes with the setup, or with the build that first needs it.
 
 ### 5.8 The orders from GitHub: `GET /brain/api/issues`
 
@@ -277,19 +303,22 @@ The home page's «needs a person», the issues page, and each order's stage and 
   "tasks": [
     { "n": 12, "title": "Lend a book for two weeks", "url": "https://github.com/someone/library/issues/12",
       "open": true, "stage": "ready", "prio": 2, "assignees": ["librarian"], "createdAt": "2026-11-28T08:00:00Z",
-      "deadline": "2026-12-20", "minutes": 45, "blockedBy": [9], "place": 1, "class": "doable", "why": "prio 1 from #30" }
-  ]
+      "deadline": "2026-12-20", "minutes": 45, "blockedBy": [9], "place": 1, "class": "doable", "why": "prio 1 from #30",
+      "areas": ["desk"], "milestone": "MVP 1", "spent": { "not-ready": 190, "ready": 2900 } }
+  ],
+  "milestones": [ { "title": "MVP 1", "url": "https://github.com/someone/library/milestone/1", "due": "2026-12-20", "open": 2, "closed": 5 } ]
 }
 ```
 
 - **Only issues labelled `office`:** every open one, and those closed on test in the last 14 days. An issue's text and comments never reach the browser.
-- **What is not known is left out, never invented:** no `deadline`, `minutes`, `blockedBy`, `place`, `class` or `why` where there is none; `stage` is `null` with no stage label, or with two. `prio` is 4 with no priority label, because that is what no label means.
+- **`spent`** is the minutes the order stood in each stage, from its labels' history (the last 50 changes). **`milestones`** are the open ones, with every issue in them counted, the office's or not. The same read-only token gives both [documents]; where GitHub gives no milestones, the tiles show the goals' own titles.
+- **What is not known is left out, never invented:** no `deadline`, `minutes`, `blockedBy`, `place`, `class`, `why`, `areas`, `milestone` or `spent` where there is none; `stage` is `null` with no stage label, or with two. `prio` is 4 with no priority label, because that is what no label means.
 - **With no token, or when GitHub refuses,** it answers `{"tasks": null, "why": "no-token"}` (or `no-repository`, `github-401`, `github-no-access`, `github-no-answer`) with the status 200. The pages then fall back.
 - **GitHub is read at most once a minute** by each running copy of the server, however many pages are open. Over 120 requests a minute are answered 429.
 
 **The order of the tasks** (what comes first, and why) is the clerk's, and the page and the clerk must never disagree. So the endpoint computes none: it runs the clerk's own file when it is in the product's repository, the first of `.agents/skills/brain/clerk/order.mjs`, `.claude/skills/brain/clerk/order.mjs` (the skill, committed with the product) and `brain/clerk/order.mjs` (a copy, for a product that does not commit the skill: take a newer one with a newer skill). It gives the clerk the open issues with their comments and the history of their labels, and the settings in `brain/office.json`. Write `"timezone"` there: without it the endpoint's day is UTC's, and the clerk's is the machine's. Without the file, `ordered` is `false`, no task has a place or a reason, and the page says that the order is not computed and groups by stage only.
 
-**The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12», «change the sketch of #12: …». «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
+**The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12 v2 at 4f1c2aa», «change the sketch of #12: …». The commit is the newest that changed the sketch the page shows. It is what the person saw: when the test branch holds a newer sketch, do not write the accept; show them the newer one first (github.md, 3.5 D, 2). «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
 
 **Another framework:** the same answer, from the server, with the same guard, the token read on the server only, a kept answer, a limit. The template is the description.
 
@@ -330,7 +359,19 @@ The home page's «needs a person», the issues page, and each order's stage and 
 | a change on a screen that is there | the real page saved and changed, `<screenId>.after.html`, and its pictures (setup-brain.md, 4.3). Never a component sketch: it would draw again what is already there, and drift from it |
 | a fault, words, a rule, a mission | as setup-brain.md, 4.3 says: no page |
 
-**The files,** in `brain/orders/<n>/`, or in `v1/`, `v2/` where the order leaves a real choice. Copy both from `brain/orders/_form/`:
+**A change begins from the real page, and that can be shown:**
+
+```sh
+node brain-ui/brain.mjs snap 12 books --role member --width 1280 --lang en --site   # writes brain/orders/12/books.after.html
+node brain-ui/brain.mjs sketch 12                                                   # what the folder lacks, one line each
+```
+
+- **`snap`** signs in by the sign-in reader, opens the screen, covers it as a picture is covered, and saves it as one file: its styles, fonts and pictures inside, its scripts out, its links dead, and what is covered taken out of the file, not only hidden. It writes a stamp into it: the screen, the role, the width, the language, the commit the site served, and the marks of the product's frame (its menu, its head, its logo). A page that opened another page is not saved. `--state <id>`, `--v 2`, `--to <name>.html` for a second page. It needs Playwright, as `shots` does (5.7).
+- **Then change that file,** with the page's own classes, and put `data-change="1"`, `"2"` … on each element you changed, by the numbers of `sketch.json`.
+- **`sketch`** refuses a saved page with no stamp (drawn by hand), one that lost a mark of the frame, holds a script or reaches outside; a change that is marked nowhere; a picture missing at a width or in a language; a screen or an arrow that names nothing real; no `Base:` and no check. The sketcher runs it before it hands back, and the fresh eyes are given its lines. It proves the form. Whether the drawing is right is for eyes, and a stamp can be copied: it stops a shortcut, not a lie.
+- A sketch made before bundle 0.5.0 has no stamp. Leave an accepted one as it is.
+
+**The files of a component sketch,** in `brain/orders/<n>/`, or in `v1/`, `v2/` where the order leaves a real choice. Copy both from `brain/orders/_form/`:
 - **`data.json`:** `{"states": {"with-data": {…}, "empty": {…}, "loading": {…}, "failed": {…}, "no-permission": {…}, "very-long-text": {…}}, "roles": ["member"]}`. Each state holds the made-up data the screen gets in it. Only the states named there are drawn.
 - **`sketch.tsx`:** its default export is a component that gets `{ screen, state, data, lang, dir, role }`, `data` being that state's. It imports the product's kit as the product's pages do, and carries its own words in each language.
 
@@ -374,4 +415,26 @@ Reason: every `sketch.tsx` in `brain/orders/` is compiled with the product. One 
 | A picture of the home page stood for a screen that had sent the capture there | a page that opened another page is no picture of it: not kept, not counted, and the tile says where it went (`lands` where that is meant) |
 | The live site could have shipped the pages' data | the data folder is `<app>/.brain/data/` (never under the static folder, never committed), and the guard fails a non-Brain build that holds it |
 | The hosted test site's own sign-in broke the test sign-in's call to the database | pass the host's bypass as its cookie, not as a header on every request |
+| A new screen's tile looked blank, and its stage lay over its heading | a tile shows the state with data before an empty or a failed one, and its stage stands over the picture, never on it |
+| The same stage stood twice, on the real screen and on the sketch beside it | on the real screen only the order's number; the stage on its sketch |
+| The menu cut its words («Desi…») beside an empty space | each tab is as wide as its own word |
+| A real person's address was in the seed, so a picture showed it | e-mail addresses are covered always, and what `cover` names (5.7) |
 
+### 5.11 Taking a newer bundle
+
+When `brain-ui/VERSION` in the product is older than the one beside this file. It is one pull request and no order: no person's wish is in it, and nothing of the product changes.
+
+1. **The branch** `b/brain-ui-<new version>`, cut from a fresh `origin/<test>`. It holds only what programs write:
+   ```sh
+   S=<the folder this SKILL.md is in>
+   cat brain-ui/VERSION "$S/brain-ui/VERSION"                                        # say both
+   cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
+   node "$S/routes/lay.mjs"                                                          # a line «kept» is a route that is older, or the product's own
+   node "$S/routes/lay.mjs" --again && git diff -- '*/brain/*'                       # only after a «kept»; then 5.3, 4
+   node brain-ui/brain.mjs generate                                                  # brain/map.json, by the new program
+   node brain-ui/brain.mjs check
+   ```
+   **`brain/map.json` goes into the same pull request.** A newer program may write it in another form, and the old file then reads as stale in every later one. The files are `brain-ui/`, `brain/map.json`, the `/brain` routes, and nothing else: whatever `check` newly warns of (a module with no name) is mended by a record afterwards.
+2. **The pull request** into `<test>`: the title «The Brain's pages: <old> to <new>», the label `office`, no `kind:` label and no `Closes`. Its body says both versions, the files, and the lines `check` printed before and after.
+3. **The check.** It is code, so a separate worker checks it, as for any build (`checks.md`, 5), with this in its task in place of a sketch: «Nobody reads the bundle line by line: prove that it is the skill's. `diff -r --strip-trailing-cr brain-ui "$S/brain-ui"` prints nothing; `node brain-ui/brain.mjs generate` changes nothing; the routes are the templates as `lay.mjs` fills them, but for the marked part of `designsystem/live/page.tsx`. Then the product's own checks, and `/brain`, `/brain/map` and one order on the built product, at 1280 and 390, in each language. A build for the live site still answers 404 at `/brain`.»
+4. **The merge** is a build's: on the checker's yes and the person's. Then look at `/brain` on the served site, and at `/brain/version`, which names the bundle.
