@@ -485,15 +485,13 @@ export function coverage({ screens, shots, langs, missed = {} }) {
   return { pictures: pictured, of, waits, share: of - waits ? pictured / (of - waits) : 1, screens: real.length, named: real.length - unnamed.length, unnamed, withNone: real.filter((s) => !slotsOf(s, langs).some((x) => have.has(slotName(x)))).map((s) => s.id), gaps };
 }
 
-/** The map (committed: nothing in it changes with a commit alone) and the pages' data (never committed). */
-export async function build(root) {
+/** The product's screens with what is known of each, their pictures, and the count: all the capture and the closing
+ *  check need, read without the product's contracts, its database or its history. */
+export async function screensOf(root) {
   // the map itself is one of the repository's files once it is written: counted the same before and after
   const files = [...new Set([...filesOf(root), "brain/map.json"])].sort();
   const o = office(root);
   const facts = await reader(root, "screens");
-  const roleFile = await reader(root, "roles");
-  const api = await reader(root, "api");
-  const db = await reader(root, "db");
   // the screens: the product's own list where its reader gives one (a router of its own, with ids of its own); else
   // Next's pages on disk, with what the reader adds by path
   const found = Array.isArray(facts.list) ? facts.list : nextScreens(root, files);
@@ -528,6 +526,29 @@ export async function build(root) {
   const routers = [`${o.app}/app/brain/`, `${o.app}/src/app/brain/`].map((p) => p.replace(/^\.\//, ""));
   const own = files.find((f) => routers.some((r) => f.startsWith(r)) && /\/route\.ts$/.test(f) && f.includes("[[...slug]]"));
   if (own) screens.push({ id: "brain", path: "/brain", module: "brain", screen: "brain", file: own, roles: ["public"], query: [], flows: [], dev: true, known: "from-code", names: { en: "The Brain", ar: "الدماغ" }, states: [], sample: null });
+  const taken = files.filter((f) => f.startsWith("brain/shots/")).map((f) => shotOf(f.slice("brain/shots/".length))).filter(Boolean);
+  // each picture with when it was taken and at which commit; one of another page than the screen's is no picture of it
+  const missed = { ...(jsonOf(root, "brain/shots/missed.json")?.missed ?? {}) };
+  const shots = [];
+  for (const x of taken) {
+    const r = jsonOf(root, x.record);
+    const s = screens.find((y) => y.id === x.screen);
+    if (r?.at && s && !paramsOf(s.path).length && r.at !== s.path && r.at !== s.lands) {
+      if (!x.state) missed[slotName(x)] = { code: "elsewhere", at: r.at };
+      continue;
+    }
+    shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null });
+  }
+  const covered = coverage({ screens, shots, langs, missed });
+  return { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered };
+}
+
+/** The map (committed: nothing in it changes with a commit alone) and the pages' data (never committed). */
+export async function build(root) {
+  const { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered } = await screensOf(root);
+  const roleFile = await reader(root, "roles");
+  const api = await reader(root, "api");
+  const db = await reader(root, "db");
   // the journeys: brain/journeys.md, or the product's own reader of its journeys where it keeps them otherwise
   const journeyFile = read(join(root, "brain", "journeys.md"));
   const told = journeyFile === null ? await reader(root, "journeys") : null;
@@ -561,20 +582,6 @@ export async function build(root) {
   for (const m of Object.values(modules)) m.features = [...new Set(m.features)].sort();
   const realIds = new Set(screens.map((s) => s.id));
   const orderList = orders(root, files).map((o) => ({ ...o, screensTouched: o.screensTouched.filter((x) => realIds.has(x)) }));
-  const taken = files.filter((f) => f.startsWith("brain/shots/")).map((f) => shotOf(f.slice("brain/shots/".length))).filter(Boolean);
-  // each picture with when it was taken and at which commit; one of another page than the screen's is no picture of it
-  const missed = { ...(jsonOf(root, "brain/shots/missed.json")?.missed ?? {}) };
-  const shots = [];
-  for (const x of taken) {
-    const r = jsonOf(root, x.record);
-    const s = screens.find((y) => y.id === x.screen);
-    if (r?.at && s && !paramsOf(s.path).length && r.at !== s.path && r.at !== s.lands) {
-      if (!x.state) missed[slotName(x)] = { code: "elsewhere", at: r.at };
-      continue;
-    }
-    shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null });
-  }
-  const covered = coverage({ screens, shots, langs, missed });
   const decided = decisions(root, files);
   const tables = db.tables ?? {};
   const map = {
@@ -887,9 +894,7 @@ const RTL = new Set(["ar", "fa", "he", "ur"]);
 export async function shots(root, { only = [], site = null, missing = false } = {}) {
   const app = appDir(root);
   const settings = office(root);
-  const { map, data, coverage: covered } = await build(root);
-  const facts = await reader(root, "screens");
-  const langs = data["site.json"].languages;
+  const { screens, facts, langs, covered } = await screensOf(root);
   const cookie = facts.langCookie ?? settings.langCookie;
   const storage = facts.langStorage ?? settings.langStorage;
   const dir = join(root, settings.readers);
@@ -933,7 +938,7 @@ export async function shots(root, { only = [], site = null, missing = false } = 
   // what there is to take, as one list per role, width and language: each signs in once
   const groups = new Map();
   const gapNames = new Set(covered.gaps.map((g) => g.name));
-  for (const s of map.screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
+  for (const s of screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
     for (const slot of slotsOf(s, langs)) {
       const sample = { ...sampleOf(s, slot.role), ...(kept[s.id] ?? {}) };
       const param = paramsOf(s.path).find((k) => !sample[k]);
@@ -1055,7 +1060,7 @@ export async function shots(root, { only = [], site = null, missing = false } = 
     server?.kill();
   }
   // why each slot has no picture, for the map's tiles: kept only for slots there still are
-  const slots = new Set(map.screens.filter((x) => !x.dev).flatMap((s) => slotsOf(s, langs).map(slotName)));
+  const slots = new Set(screens.filter((x) => !x.dev).flatMap((s) => slotsOf(s, langs).map(slotName)));
   const rest = Object.fromEntries(Object.entries(why).filter(([k]) => slots.has(k)).sort(([x], [y]) => (x < y ? -1 : 1)));
   if (Object.keys(rest).length) writeFileSync(join(out, "missed.json"), `${JSON.stringify({ about: "Why these pictures were not taken, written by `brain shots`: the map says it on each tile.", missed: rest }, null, 2)}\n`);
   else rmSync(join(out, "missed.json"), { force: true });
@@ -1105,7 +1110,7 @@ export async function main(argv, { cwd = process.cwd(), say = console.log } = {}
       say("brain done: --share wants a number over 0, up to 1");
       return 2;
     }
-    const { coverage: c } = await review(root);
+    const { covered: c } = await screensOf(root);
     for (const l of countLines(c)) say(l);
     const by = {};
     for (const g of c.gaps) (by[`${g.screen}: ${whyWords(g.why)}`] ??= []).push(`${g.role} ${g.width} ${g.lang}`);

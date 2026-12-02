@@ -42,7 +42,7 @@ A team's own issues and labels are never touched: the office works only on issue
 | `office-background.md` | the background office in Claude Code, Codex or Hermes |
 | `release.md` | taking the test branch to live |
 | `lessons.md` | every rule learned, with its reason |
-| `brain-ui/` | the page bundle, version 0.3.1 |
+| `brain-ui/` | the page bundle, version 0.3.2 |
 | `hermes/` | the office as a Hermes plugin |
 | `tests/` (beside `skills/`, not installed) | the bundle's and the skill's own tests: `node --test tests/*.test.mjs` |
 

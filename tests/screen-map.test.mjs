@@ -408,3 +408,20 @@ test("order.json names a sketch's screens in the language its accepted sketch la
     done(root);
   }
 });
+
+test("the capture and the closing check read the screens alone: a product's other readers, however slow or broken, are not run", async () => {
+  const root = library();
+  standIn(root);
+  try {
+    for (const r of ["api", "db", "roles", "journeys"]) put(root, `brain/readers/${r}.mjs`, `globalThis.__ran = "${r}"; export default () => { throw new Error("${r} was read"); };\n`);
+    put(root, "brain/screens.json", { ...NAMES, booksId: { ...NAMES.booksId, sample: { id: "book-1" } } });
+    globalThis.__ran = null;
+    assert.equal((await shots(root, { site: "http://library.test" })).made.length, 12);
+    const said = [];
+    await main(["done"], { cwd: root, say: (l) => said.push(l) });
+    assert.match(said.join("\n"), /pictures: 12 of 16/);
+    assert.equal(globalThis.__ran, null);
+  } finally {
+    done(root);
+  }
+});
