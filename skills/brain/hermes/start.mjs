@@ -130,6 +130,35 @@ export function newestMissions(root) {
     .map((x) => `brain/missions/${x.n}`);
 }
 
+// The first line of each file of brain/memory/ (it says when the file is useful), the newest first: a session decides by it
+// what to open, so no index is kept by hand. state.md has a line of its own.
+export const MEMORIES = 12;
+export function memories(root) {
+  const dir = within(root, "brain/memory", { dir: true });
+  if (!dir) return [];
+  let names;
+  try {
+    names = readdirSync(dir).filter((n) => /^[\w.-]+\.md$/i.test(n) && !/^(state|readme)\.md$/i.test(n));
+  } catch {
+    return [];
+  }
+  return names
+    .map((n) => {
+      const at = within(root, `brain/memory/${n}`);
+      if (!at) return null;
+      try {
+        const lines = readFileSync(at, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
+        const first = (lines.find((l) => l.trim() && !/^-{3,}$/.test(l.trim())) ?? "").replace(/^#+\s*/, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+        const cut = [...first];
+        return { n, t: statSync(at).mtimeMs, line: cut.length > 110 ? `${cut.slice(0, 109).join("")}…` : first };
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.t - a.t || byNumber.compare(a.n, b.n));
+}
+
 export function page({ dir, here = HERE, home = homedir() }) {
   const root = findRoot(dir) || resolve(dir);
   if (!existsSync(join(root, "brain", "AGENTS.md"))) return NO_BRAIN;
@@ -139,6 +168,7 @@ export function page({ dir, here = HERE, home = homedir() }) {
   const has = (rel) => Boolean(within(root, rel));
   const item = (rel) => `- ${rel}${has(rel) ? "" : " (not there yet)"}`;
   const missions = newestMissions(root);
+  const known = memories(root);
   const repo = ownerRepo(root) || "<owner/repo>";
   const clerk = findClerk(root, { here, home });
 
@@ -152,8 +182,14 @@ export function page({ dir, here = HERE, home = homedir() }) {
     missions.length
       ? `- the newest reports in brain/missions/ (by file time): ${missions.join(", ")}`
       : "- the newest reports in brain/missions/: none yet",
-    ...(has("brain/memory/state.md") ? ["- brain/memory/state.md: where the open work stands, written by the session before"] : []),
+    has("brain/memory/state.md")
+      ? "- brain/memory/state.md: where the open work stands, written by the session before. GitHub is right when they differ"
+      : "- brain/memory/state.md (not there yet): an open order's labels, markers and pull requests say where it stands",
+    "- the newest comment on the pinned issue «Meetings», where there is one",
     "- the list of every markdown file: `git ls-files '*.md'`",
+    ...(known.length
+      ? ["What is remembered (brain/memory/), each by its first line; open the one you need:", ...known.slice(0, MEMORIES).map((m) => `- ${m.n}: ${m.line}`), ...(known.length > MEMORIES ? [`- and ${known.length - MEMORIES} older in brain/memory/`] : [])]
+      : []),
     "Read the rest fresh as the task needs it. If you work an order, read the skill `brain` again too: its SKILL.md, whole.",
     "",
     clerk

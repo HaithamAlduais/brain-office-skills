@@ -115,7 +115,9 @@ test("a Brain: the read-first list, the clerk line, then brain/AGENTS.md", () =>
     assert.ok(out.includes("- brain/rules.md (not there yet)"), "says which files are missing");
     assert.ok(!out.includes("- brain/goals.md (not there yet)"));
     assert.ok(out.includes("brain/missions/7.md"));
-    assert.ok(!out.includes("state.md"), "no state was written yet");
+    assert.ok(out.includes("- brain/memory/state.md (not there yet): an open order's labels"), "no state was written yet: it says where to look instead");
+    assert.ok(out.includes("the pinned issue «Meetings»"));
+    assert.ok(!out.includes("What is remembered"), "no memory yet");
     assert.ok(out.includes("read the skill `brain` again too"), "a session in the middle of an order reads the spine again");
     assert.ok(out.includes("`git ls-files '*.md'`"));
     assert.ok(out.includes("Read the rest fresh as the task needs it."));
@@ -124,6 +126,31 @@ test("a Brain: the read-first list, the clerk line, then brain/AGENTS.md", () =>
     assert.ok(/clerk\.mjs$/.test(clerk[1]) && existsSync(clerk[1]), "the clerk's path is absolute and real");
     assert.ok(out.indexOf("Then run once") < out.indexOf("# A product, with its Brain"), "AGENTS.md comes last");
     assert.ok(out.includes("The first lines."));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("the memory is shown by its first lines, the newest twelve, and never the state among them", () => {
+  const home = scratch();
+  try {
+    const root = repo(join(home, "p"));
+    put(root, "brain/memory/state.md", "Where the open work stands\n");
+    for (let i = 1; i <= 14; i++) {
+      put(root, `brain/memory/fact-${i}.md`, i === 14 ? `---\n\n# ${"a long first line ".repeat(20)}\n` : `\n# When you touch loans, ${i}\n\nNOT SHOWN\n`);
+      utimesSync(join(root, "brain", "memory", `fact-${i}.md`), 1000 + i, 1000 + i);
+    }
+    const r = run(root, home);
+    assert.equal(r.status, 0, r.err);
+    const lines = r.out.split("\n").filter((l) => /^- fact-/.test(l));
+    assert.equal(lines.length, 12);
+    assert.match(lines[0], /^- fact-14\.md: a long first line .*…$/);
+    assert.ok(lines[0].length < 130);
+    assert.equal(lines[1], "- fact-13.md: When you touch loans, 13");
+    assert.ok(r.out.includes("- and 2 older in brain/memory/"));
+    assert.ok(!r.out.includes("NOT SHOWN") && !r.out.includes("- state.md"));
+    assert.ok(r.out.includes("- brain/memory/state.md: where the open work stands"));
+    assert.ok(r.out.length <= 9000);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
