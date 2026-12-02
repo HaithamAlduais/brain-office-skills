@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Brain's program, run inside a product as part of its own build and its own checks:
 // (One of two hand-kept files of the bundle, with brain.js: this one runs in Node, brain.js in the browser; neither is
-// built from the other, and each is tested on its own; the tests are not published with this copy.)
+// built from the other, and each is tested on its own, in the repository's tests/.)
 //
 //   node brain-ui/brain.mjs generate [--data]   brain/map.json (committed), and the pages' data in <app>/.brain/data/
 //                                               (never committed; written only where BRAIN_ROUTE=1 or with --data,
@@ -9,6 +9,8 @@
 //   node brain-ui/brain.mjs check [--strict]    office/brain: the committed map is the one the code gives now, every
 //                                               table and column has its note in brain/db.md, every journey's screen
 //                                               is a screen, every screen has its names; one line, passed or failed
+//   node brain-ui/brain.mjs done [--share 0.8]  the closing check: «pictures: N of M», «names: N of M», each gap with its
+//                                               reason; refused (exit 1) under the share or with a screen unnamed
 //   node brain-ui/brain.mjs shots [<id>…]       the pictures brain/shots/<screenId>.<role>.<390|1280>.<lang>.png, from
 //                                               the built product, each screen as each role that opens it
 //
@@ -107,6 +109,10 @@ export function office(root) {
     // the product's name, a string or {en, ar}: the pages' name where no reader gives one
     product: typeof o.product === "string" && o.product.trim() ? { en: o.product.trim() } : o.product && typeof o.product === "object" ? o.product : null,
     app: folderOf(o.app) ?? "product",
+    // how a browser is asked for a language: the cookie, or the key of the browser's own storage, the product reads it from
+    langCookie: typeof o.langCookie === "string" && /^[\w.:-]+$/.test(o.langCookie) ? o.langCookie : null,
+    langStorage: typeof o.langStorage === "string" && /^[\w.:-]+$/.test(o.langStorage) ? o.langStorage : null,
+    languages: Array.isArray(o.languages) && o.languages.length && o.languages.every((x) => /^[a-z]{2}$/.test(x)) ? o.languages : null,
     // a readers folder that is not a plain folder is never read: its code is never imported
     readers: folderOf(o.readers) ?? "brain/readers",
     refused: ["app", "readers"].filter((k) => o[k] !== undefined && folderOf(o[k]) === null),
@@ -314,6 +320,37 @@ export const ORDER_PICTURE = /^(?:v(\d+)\/)?(?:pictures\/)?([A-Za-z0-9-]+)\.([a-
 /** A sketch's saved page, from its order's folder: [v<k>/]<name>.html, the one place the /brain route serves one. */
 export const SAVED_PAGE = /^(?:v\d+\/)?[\w.-]+\.html$/;
 
+/** A title as {en, ar}: one written so is kept; a plain text goes under the language its own letters are of. Null for none. */
+export function titleIn(title) {
+  if (title && typeof title === "object") {
+    const kept = Object.fromEntries(Object.entries(title).filter(([k, v]) => /^[a-z]{2}$/.test(k) && typeof v === "string" && v.trim()));
+    return Object.keys(kept).length ? kept : null;
+  }
+  const s = typeof title === "string" ? title.trim() : "";
+  if (!s) return null;
+  // its first letter outside what it quotes: an Arabic title may hold a Latin name, an English one an Arabic word
+  const first = /[A-Za-z\u0600-\u06ff]/.exec(s.replace(/«[^»]*»|"[^"]*"/g, "")) ?? /[A-Za-z\u0600-\u06ff]/.exec(s);
+  return first && /[\u0600-\u06ff]/.test(first[0]) ? { ar: s } : { en: s };
+}
+
+/** An order's stages, in their order: the issue's labels, and «released» once it is on the live site. */
+export const ORDER_STAGES = ["proposed", "not-ready", "ready", "needs-human", "accepted", "on-test", "released"];
+
+/** What a person or the master adds to a screen, by its id, in brain/screens.json: its names, a sample for its path's
+ *  parameters, its states, the page it is meant to land on, and why no picture of it can be taken yet. */
+export function screenNotes(root) {
+  const file = join(root, "brain", "screens.json");
+  const text = read(file);
+  if (text === null) return { notes: {}, wrong: null };
+  try {
+    const notes = JSON.parse(text);
+    if (!notes || typeof notes !== "object" || Array.isArray(notes)) throw new Error("it is no object");
+    return { notes, wrong: null };
+  } catch (e) {
+    return { notes: {}, wrong: `brain/screens.json could not be read: ${e.message}` };
+  }
+}
+
 /** Every order with a folder brain/orders/<n>/: its sketch, its words, its versions and its pictures. */
 export function orders(root, files) {
   const ns = [...new Set(files.map((f) => /^brain\/orders\/(\d+)\//.exec(f)?.[1]).filter(Boolean))].map(Number).sort((a, b) => a - b);
@@ -342,7 +379,10 @@ export function orders(root, files) {
       .filter(([, m]) => m)
       .map(([f, m]) => ({ file: `${dir}${f}`, v: m[1] ? Number(m[1]) : 1, screen: m[2], state: m[3], view: m[4], width: Number(m[5]), lang: m[6] }));
     const vs = [...new Set([1, ...own.map((f) => /^v(\d+)\//.exec(f)?.[1]).filter(Boolean).map(Number)])].sort((a, b) => a - b);
-    const title = sketch?.title && typeof sketch.title === "object" ? sketch.title : sketch?.title ? { en: sketch.title, ar: sketch.title } : null;
+    // its stage and title as the master wrote them (order.json): right with no token, and the only place «released» is
+    const told = json("order.json");
+    const stage = ORDER_STAGES.includes(told?.stage) ? told.stage : null;
+    const title = titleIn(told?.title) ?? titleIn(sketch?.title) ?? titleIn(heading);
     // the real screens it touches: those its sketch's screens replace and the real ends of its arrows; an order drawn
     // the older way (a picture per real screen) touches the screens of its pictures
     const ownScreens = new Set((sketch?.screens ?? []).map((s) => s.id).filter(Boolean));
@@ -351,14 +391,16 @@ export function orders(root, files) {
       : [...new Set([...(sketch?.screens ?? []).map((s) => s.screen ?? null), ...pictures.map((p) => p.screen)].filter(Boolean))];
     return {
       n,
-      title: title ?? (heading ? { en: heading, ar: heading } : null),
+      title,
+      stage,
       kind: sketch?.kind ?? line("Kind"),
       round: Number(line("Round") ?? 1) || 1,
       base: line("Base"),
       version: vs.length,
       versions: vs.map((v) => ({ v, line: sketch?.versions?.find?.((x) => x.v === v)?.line ?? null })),
       screensTouched: touched,
-      sketch,
+      // the sketch's own screens, each with its title under its own language; «named» is false for one that has only an id
+      sketch: sketch?.screens ? { ...sketch, screens: sketch.screens.map((s) => ({ ...s, title: titleIn(s.title), named: Boolean(titleIn(s.title)) })) } : sketch,
       // the saved pages a sketch may hold (a change on an existing screen): opened sandboxed, never with the site's origin
       pages: own.filter((f) => SAVED_PAGE.test(f)).map((f) => `${dir}${f}`),
       words,
@@ -400,9 +442,45 @@ export async function reader(root, name) {
 // ── generate ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const shotOf = (file) => {
-  const m = /^([\w-]+)\.([\w-]+)\.(390|1280)\.([a-z]{2})\.(png|jpg)$/.exec(file);
-  return m ? { screen: m[1], role: m[2], width: Number(m[3]), lang: m[4], file: `brain/shots/${file}`, record: `brain/shots/${file}.json` } : null;
+  const m = /^([\w-]+?)(?:--([a-z0-9-]+))?\.([\w-]+)\.(390|1280)\.([a-z]{2})\.(png|jpg)$/.exec(file);
+  return m ? { screen: m[1], state: m[2] ?? null, role: m[3], width: Number(m[4]), lang: m[5], file: `brain/shots/${file}`, record: `brain/shots/${file}.json` } : null;
 };
+
+const jsonOf = (root, rel) => {
+  try {
+    return JSON.parse(read(join(root, ...rel.split("/"))) ?? "null");
+  } catch {
+    return null;
+  }
+};
+/** A screen's slots: one picture for each role that opens it, width (one the screen has: a page only a phone shows has
+ *  one) and language. */
+const slotsOf = (s, langs) => s.roles.flatMap((role) => (s.widths ?? [390, 1280]).flatMap((width) => langs.map((lang) => ({ screen: s.id, role, width, lang }))));
+const slotName = (x) => `${x.screen}.${x.role}.${x.width}.${x.lang}`;
+const paramsOf = (path) => [...path.matchAll(/\[\[?(?:\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]);
+
+/** How many of the screens' slots have a picture, which do not and why, and how many screens have their names. A slot's
+ *  reason is a word the pages know: sample (a parameter with no sample), waits (a person said what it waits for),
+ *  elsewhere (the product opened another page), failed (the capture's own words), notYet. */
+export function coverage({ screens, shots, langs, missed = {} }) {
+  const have = new Set(shots.filter((x) => !x.state).map(slotName));
+  const gaps = [];
+  let of = 0;
+  const real = screens.filter((s) => !s.dev);
+  for (const s of real)
+    for (const slot of slotsOf(s, langs)) {
+      of += 1;
+      const name = slotName(slot);
+      if (have.has(name)) continue;
+      const param = paramsOf(s.path).find((k) => !s.sample?.[k]);
+      const why = s.waits ? { code: "waits", say: s.waits } : missed[name] ? missed[name] : param ? { code: "sample", param } : { code: "notYet" };
+      gaps.push({ ...slot, name, why });
+    }
+  const unnamed = real.filter((s) => langs.some((l) => !s.names?.[l])).map((s) => s.id);
+  const waits = gaps.filter((g) => g.why.code === "waits").length;
+  const pictured = of - gaps.length;
+  return { pictures: pictured, of, waits, share: of - waits ? pictured / (of - waits) : 1, screens: real.length, named: real.length - unnamed.length, unnamed, withNone: real.filter((s) => !slotsOf(s, langs).some((x) => have.has(slotName(x)))).map((s) => s.id), gaps };
+}
 
 /** The map (committed: nothing in it changes with a commit alone) and the pages' data (never committed). */
 export async function build(root) {
@@ -416,8 +494,11 @@ export async function build(root) {
   // the screens: the product's own list where its reader gives one (a router of its own, with ids of its own); else
   // Next's pages on disk, with what the reader adds by path
   const found = Array.isArray(facts.list) ? facts.list : nextScreens(root, files);
+  const { notes: added, wrong: notesWrong } = screenNotes(root);
+  const langs = facts.languages ?? o.languages ?? ["en"];
   const screens = found.map((s) => {
     const f = { ...(facts.screens?.[s.path] ?? {}), ...s };
+    const more = added[s.id] ?? {};
     return {
       id: s.id,
       path: s.path,
@@ -430,9 +511,14 @@ export async function build(root) {
       // a screen only developers see (a dev route, the Brain itself): drawn on no map, taken in no picture
       dev: Boolean(f.dev),
       known: "from-code",
-      names: f.names ?? null,
-      states: f.states ?? [],
-      sample: f.sample ?? null,
+      names: titleIn(f.names ?? more.names),
+      states: [...(f.states ?? []), ...(Array.isArray(more.states) ? more.states : [])],
+      sample: f.sample ?? more.sample ?? null,
+      // the page it is meant to open (a screen that always goes on to another), and what a picture of it waits for
+      lands: f.lands ?? more.lands ?? null,
+      waits: titleIn(f.waits ?? more.waits),
+      // the widths it exists at, when it is not both: [390] for a page only a phone shows
+      ...(([x]) => (x === 390 || x === 1280 ? { widths: [x] } : {}))([f.widths ?? more.widths ?? []].flat()),
     };
   });
   const routers = [`${o.app}/app/brain/`, `${o.app}/src/app/brain/`].map((p) => p.replace(/^\.\//, ""));
@@ -471,7 +557,20 @@ export async function build(root) {
   for (const m of Object.values(modules)) m.features = [...new Set(m.features)].sort();
   const realIds = new Set(screens.map((s) => s.id));
   const orderList = orders(root, files).map((o) => ({ ...o, screensTouched: o.screensTouched.filter((x) => realIds.has(x)) }));
-  const shots = files.filter((f) => f.startsWith("brain/shots/")).map((f) => shotOf(f.slice("brain/shots/".length))).filter(Boolean);
+  const taken = files.filter((f) => f.startsWith("brain/shots/")).map((f) => shotOf(f.slice("brain/shots/".length))).filter(Boolean);
+  // each picture with when it was taken and at which commit; one of another page than the screen's is no picture of it
+  const missed = { ...(jsonOf(root, "brain/shots/missed.json")?.missed ?? {}) };
+  const shots = [];
+  for (const x of taken) {
+    const r = jsonOf(root, x.record);
+    const s = screens.find((y) => y.id === x.screen);
+    if (r?.at && s && !paramsOf(s.path).length && r.at !== s.path && r.at !== s.lands) {
+      if (!x.state) missed[slotName(x)] = { code: "elsewhere", at: r.at };
+      continue;
+    }
+    shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null });
+  }
+  const covered = coverage({ screens, shots, langs, missed });
   const decided = decisions(root, files);
   const tables = db.tables ?? {};
   const map = {
@@ -512,10 +611,11 @@ export async function build(root) {
   const sha = git(root, ["rev-parse", "HEAD"]);
   const data = {
     // the pages' copy of the map leaves out what other files hold (the SQL functions, the decisions' index): lighter to load
-    "map.json": { ...map, functions: {}, decisions: map.decisions.map(({ id, title, status, date }) => ({ id, title, status, date, touches: { files: [] } })) },
+    "map.json": { ...map, screens: screens.map((s) => ({ ...s, why: covered.gaps.find((g) => g.screen === s.id)?.why ?? null })), functions: {}, decisions: map.decisions.map(({ id, title, status, date }) => ({ id, title, status, date, touches: { files: [] } })) },
     // the front's one line, without the map
+    "coverage.json": { pictures: covered.pictures, of: covered.of, waits: covered.waits, screens: covered.screens, named: covered.named, unnamed: covered.unnamed, withNone: covered.withNone, newest: shots.reduce((x, y) => (y.taken && (!x || y.taken > x.taken) ? { taken: y.taken, served: y.served } : x), null), gaps: covered.gaps.map(({ name, why }) => ({ name, why })) },
     "checks.json": { features: map.checks.features, tested: map.checks.tested },
-    "site.json": { product: facts.product ?? o.product ?? null, languages: facts.languages ?? ["en"], repo: o.repo, testBranch: o.testBranch, testSite: o.testSite, notRead: facts.notRead ?? null },
+    "site.json": { product: facts.product ?? o.product ?? null, languages: langs, repo: o.repo, testBranch: o.testBranch, testSite: o.testSite, notRead: facts.notRead ?? null },
     "orders.json": { orders: orderList },
     "md.json": files.filter((f) => f.endsWith(".md") && allowed(f)).map((f) => doc(root, f)),
     "decisions.json": decided,
@@ -531,7 +631,7 @@ export async function build(root) {
     "versions.json": versions(root, screens),
     "version.json": { sha, branch: git(root, ["rev-parse", "--abbrev-ref", "HEAD"]), release: git(root, ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"]) || null, built: new Date().toISOString(), brainUi: VERSION },
   };
-  return { map, committed, data };
+  return { coverage: covered, notesWrong, orders: orderList, taken, map, committed, data };
 }
 
 export const mapText = (map) => `${JSON.stringify(map, null, 2)}\n`;
@@ -616,7 +716,7 @@ export async function check(root, { strict = false } = {}) {
 }
 
 export async function review(root, { strict = false } = {}) {
-  const { map, committed, data } = await build(root);
+  const { map, committed, data, coverage: covered, notesWrong, orders: orderList, taken } = await build(root);
   const failed = [];
   const lines = mapDiff(read(join(root, "brain", "map.json")), committed).map((l) => `${l}: run \`node brain-ui/brain.mjs generate\``);
   const db = data["db.json"];
@@ -635,16 +735,25 @@ export async function review(root, { strict = false } = {}) {
   const ids = new Set(map.screens.map((s) => s.id));
   for (const j of map.journeys) for (const st of j.steps) if (st.screen && !ids.has(st.screen)) lines.push(`brain/journeys.md: ${j.id} step ${st.n} names ${st.screen}, which is no screen`);
   for (const x of map.arrows) if (!ids.has(x.from) || !ids.has(x.to)) lines.push(`brain/journeys.md: the arrow ${x.from} → ${x.to} names no screen`);
-  // a product that names its screens names every one of them, in each language
-  const naming = map.screens.some((x) => !x.dev && x.names);
   for (const s of map.screens.filter((x) => !x.dev)) {
-    if (naming && (!s.names?.en || !s.names?.ar)) lines.push(`the screen ${s.id} has no name in each language (${office(root).readers}/screens)`);
     const seen = new Set();
     for (const st of s.states) {
       if (!/^[a-z0-9-]+$/.test(st.id) || seen.has(st.id)) lines.push(`the screen ${s.id}: the state ${st.id} is not an id of its own`);
       seen.add(st.id);
       if (!st.en || !/[؀-ۿ]/.test(st.ar ?? "")) lines.push(`the screen ${s.id}: the state ${st.id} wants its English and its Arabic`);
     }
+  }
+  if (notesWrong) lines.push(notesWrong);
+  if (covered.unnamed.length) lines.push(`${covered.unnamed.length} of ${covered.screens} screens have no name in each language: ${covered.unnamed.slice(0, 6).join(", ")}${covered.unnamed.length > 6 ? " …" : ""} (brain/screens.json, or the screens reader)`);
+  for (const id of Object.keys(screenNotes(root).notes)) if (!ids.has(id)) lines.push(`brain/screens.json: ${id} is no screen`);
+  for (const x of orderList) {
+    if (!x.stage) lines.push(`brain/orders/${x.n}: no stage (order.json): without a token the map cannot say where it stands`);
+    for (const s of x.sketch?.screens ?? [])
+      if (!s.named) lines.push(`brain/orders/${x.n}/sketch.json: the screen ${s.id ?? "?"} has only an id: give it a title in each language`);
+      else {
+        const lacks = data["site.json"].languages.filter((l) => !s.title[l]);
+        if (lacks.length) lines.push(`brain/orders/${x.n}/sketch.json: the screen ${s.id} has no title in ${lacks.join(", ")}`);
+      }
   }
   for (const r of ["screens", "roles", "api", "db"]) {
     const n = data[r === "screens" ? "site.json" : `${r}.json`].notRead;
@@ -653,7 +762,7 @@ export async function review(root, { strict = false } = {}) {
   // every picture has its record beside it, every record its picture, and every record says the picture was taken
   // with only the product's own words and made-up data shown
   const shotFiles = filesOf(root).filter((f) => f.startsWith("brain/shots/"));
-  for (const s of map.shots) {
+  for (const s of taken) {
     if (!shotFiles.includes(s.record)) failed.push(`brain/shots: ${s.file.slice(12)} has no record (${s.record.slice(12)})`);
     else {
       let r = null;
@@ -665,9 +774,9 @@ export async function review(root, { strict = false } = {}) {
       if (!r?.madeUp) failed.push(`brain/shots: ${s.file.slice(12)} was not taken with only made-up data shown (no «madeUp» in its record): take it again with brain shots`);
     }
   }
-  for (const f of shotFiles.filter((x) => x.endsWith(".json"))) if (!shotFiles.includes(f.slice(0, -5))) failed.push(`brain/shots: the record ${f.slice(12)} has no picture`);
+  for (const f of shotFiles.filter((x) => x.endsWith(".json") && x !== "brain/shots/missed.json")) if (!shotFiles.includes(f.slice(0, -5))) failed.push(`brain/shots: the record ${f.slice(12)} has no picture`);
   if (strict) for (const x of map.arrows.filter((a) => a.kind === "code")) lines.push(`brain/journeys.md does not name the arrow found in the code: ${x.from} → ${x.to} (${x.label})`);
-  return { warned: lines, failed };
+  return { warned: lines, failed, coverage: covered };
 }
 
 // ── shots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -754,32 +863,45 @@ function freePort() {
   });
 }
 
-/** Every screen as each role that opens it, at 390×844 and 1280×900, in each language the product can be asked for,
- *  with a record beside each picture. From the built product on a port of its own with a store of
- *  its own; or, with `site`, from the product's hosted test site (brain/office.json «testSite»).
+const RTL = new Set(["ar", "fa", "he", "ur"]);
+
+/** Every screen as each role that opens it, at 390×844 and 1280×900, in each language the product lists, each of its
+ *  states too, with a record beside each picture: when it was taken, and the commit the site served. From the built
+ *  product on a port of its own with a store of its own; or, with `site`, from the product's hosted test site
+ *  (brain/office.json «testSite»). With `missing`, only the pictures that are not there.
  *
  *  The product's reader <readers>/signin says how: its default export (context, base, role) signs a browser context in
  *  as a role; its optional `prepare(context, base)` readies a context first (a hosting's own sign-in, by cookie); its
- *  optional `secrets()` names the values it holds, so no error text carries one; `format` is "png" or "jpeg". A
- *  screen whose path has a parameter is taken only with a sample (the screens reader's `sample`). The language is the
- *  cookie the screens reader names («langCookie»); without one, only the product's first language is taken. */
-export async function shots(root, { only = [], site = null } = {}) {
+ *  optional `secrets()` names the values it holds, so no error text carries one; `format` is "png" or "jpeg"; `noRole`
+ *  is true where it can sign in a person who has no role yet; its optional `samples(root)` gives the samples that must
+ *  not be written in a file (a signed link's token): {<screen id>: {<parameter>: <value>}}, used and never recorded.
+ *  Every other sample is written in brain/screens.json or given by the screens reader, for a made-up test record.
+ *
+ *  The language is asked for by the cookie («langCookie») or the key of the browser's own storage («langStorage») that
+ *  the screens reader or brain/office.json names. A language that cannot be asked for, a page that opened another page,
+ *  a parameter with no sample: each is said, and kept in brain/shots/missed.json, so the map says it on the tile. */
+export async function shots(root, { only = [], site = null, missing = false } = {}) {
   const app = appDir(root);
-  const { map, data } = await build(root);
+  const settings = office(root);
+  const { map, data, coverage: covered } = await build(root);
   const facts = await reader(root, "screens");
-  const langs = facts.langCookie ? data["site.json"].languages : data["site.json"].languages.slice(0, 1);
-  const dir = join(root, office(root).readers);
+  const langs = data["site.json"].languages;
+  const cookie = facts.langCookie ?? settings.langCookie;
+  const storage = facts.langStorage ?? settings.langStorage;
+  const dir = join(root, settings.readers);
   const file = ["mjs", "ts"].map((x) => join(dir, `signin.${x}`)).find((f) => existsSync(f));
   const how = file ? await import(pathToFileURL(file).href) : {};
   const signIn = how.default ?? (async () => {});
   const secrets = (await how.secrets?.()) ?? [];
+  const kept = (await how.samples?.(root)) ?? {};
   const type = how.format === "jpeg" ? "jpeg" : "png";
   // what a picture may show: the product's own words (its word files) and its made-up data (its seed, its test
   // accounts), as the reader names them; every other text, and every picture a person uploaded, is masked
   const madeUp = madeUpOf(root, how.madeUp);
   const ext = type === "jpeg" ? "jpg" : "png";
-  // an error's words, with every value the reader holds and every address taken out
-  const clean = (e) => secrets.reduce((s, v) => (v ? s.split(v).join("<value>") : s), String(e?.message ?? e)).replace(/https?:\/\/\S+/g, "<address>");
+  // an error's words, with every value the reader holds (a kept sample too) and every address taken out
+  const held = [...secrets, ...Object.values(kept).flatMap((x) => Object.values(x ?? {}))].map(String);
+  const clean = (e) => held.reduce((s, v) => (v ? s.split(v).join("<value>") : s), String(e?.message ?? e)).replace(/https?:\/\/\S+/g, "<address>").split("\n")[0].slice(0, 200);
   // the product's own Playwright: its app's, else its root's («playwright» or «@playwright/test»)
   const { chromium } = (() => {
     for (const from of [join(app, "package.json"), join(root, "package.json")])
@@ -792,24 +914,50 @@ export async function shots(root, { only = [], site = null } = {}) {
       }
     throw new Error("no Playwright in the product («playwright» or «@playwright/test»)");
   })();
-  let server = null;
-  let base = site;
-  if (!site) {
-    const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, [join(app, "node_modules", "next", "dist", "bin", "next"), "start", "--port", String(port), "--hostname", "127.0.0.1"], {
-      cwd: app,
-      env: { ...process.env, INBOX_FILE: join(mkdtempSync(join(tmpdir(), "brain-shots-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  }
+
   const out = join(root, "brain", "shots");
   mkdirSync(out, { recursive: true });
   const made = [];
-  const missed = [];
+  const missedLines = [];
+  const past = jsonOf(root, "brain/shots/missed.json")?.missed ?? {};
+  const why = { ...past };
+  const miss = (slot, reason, words) => {
+    const name = slotName(slot);
+    if (!slot.state) why[name] = reason;
+    missedLines.push(`${name}${slot.state ? ` (${slot.state})` : ""}: ${words}`);
+  };
+  // what there is to take, as one list per role, width and language: each signs in once
+  const groups = new Map();
+  const gapNames = new Set(covered.gaps.map((g) => g.name));
+  for (const s of map.screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
+    const sample = { ...(s.sample ?? {}), ...(kept[s.id] ?? {}) };
+    const param = paramsOf(s.path).find((k) => !sample[k]);
+    for (const slot of slotsOf(s, langs)) {
+      if (missing && !gapNames.has(slotName(slot))) continue;
+      if (s.waits) continue;
+      if (param) miss(slot, { code: "sample", param }, `its path has the parameter [${param}] and no sample (brain/screens.json «sample», or the sign-in reader's samples)`);
+      else if (slot.role === "no-role" && !how.noRole) miss(slot, { code: "failed", say: "the sign-in reader gives no person without a role" }, "the sign-in reader gives no person without a role");
+      else if (slot.lang !== langs[0] && !cookie && !storage) miss(slot, { code: "failed", say: `the product cannot be asked for «${slot.lang}»: name its langCookie or langStorage in brain/office.json` }, `the product cannot be asked for «${slot.lang}»: name its langCookie or langStorage in brain/office.json`);
+      else {
+        const key = `${slot.role}.${slot.width}.${slot.lang}`;
+        if (!groups.has(key)) groups.set(key, { role: slot.role, width: slot.width, lang: slot.lang, screens: [] });
+        groups.get(key).screens.push({ s, slot, sample, path: s.path.replace(/\[\[?(?:\.\.\.)?([^\]]+)\]\]?/g, (_, k) => encodeURIComponent(sample[k])) });
+      }
+    }
+  }
+
+  let server = null;
+  let base = site;
   let browser;
   try {
-    if (server)
+    if (!site && groups.size) {
+      const port = await freePort();
+      base = `http://127.0.0.1:${port}`;
+      server = spawn(process.execPath, [join(app, "node_modules", "next", "dist", "bin", "next"), "start", "--port", String(port), "--hostname", "127.0.0.1"], {
+        cwd: app,
+        env: { ...process.env, INBOX_FILE: join(mkdtempSync(join(tmpdir(), "brain-shots-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
       await new Promise((ok, no) => {
         let said = "";
         server.stdout.on("data", (d) => {
@@ -818,54 +966,105 @@ export async function shots(root, { only = [], site = null } = {}) {
         });
         server.on("exit", (code) => no(new Error(`the product ended (${code})`)));
       });
-    browser = await chromium.launch();
+    }
+    if (groups.size) browser = await chromium.launch();
     // what the site serves, for each picture's record
     let served = null;
-    for (const s of map.screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
-      if (/\[/.test(s.path) && !s.sample) {
-        missed.push(`${s.id}: its path has a parameter and the screens reader gives no sample`);
+    for (const g of groups.values()) {
+      const context = await browser.newContext({ viewport: SIZES[g.width], deviceScaleFactor: 1 });
+      try {
+        await how.prepare?.(context, base);
+        if (cookie) await context.addCookies([{ name: cookie, value: g.lang, url: base }]);
+        if (storage)
+          await context.addInitScript(([k, v]) => {
+            try {
+              localStorage.setItem(k, v);
+            } catch {
+              // a browser that keeps nothing stays in the first language: said below
+            }
+          }, [storage, g.lang]);
+        await signIn(context, base, g.role);
+        if (served === null) {
+          const v = await context.request.get(`${base}/brain/version.json`).catch(() => null);
+          served = v?.ok() ? ((await v.json().catch(() => ({}))).sha ?? "") : "";
+        }
+      } catch (e) {
+        for (const x of g.screens) miss(x.slot, { code: "failed", say: clean(e) }, clean(e));
+        await context.close();
         continue;
       }
-      const path = s.path.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, (_, k) => encodeURIComponent(s.sample?.[k] ?? k));
-      for (const role of s.roles.filter((r) => r !== "no-role")) {
-        for (const width of [390, 1280]) {
-          for (const lang of langs) {
-            const context = await browser.newContext({ viewport: SIZES[width], deviceScaleFactor: 1 });
-            const name = `${s.id}.${role}.${width}.${lang}.${ext}`;
-            try {
-              await how.prepare?.(context, base);
-              if (facts.langCookie) await context.addCookies([{ name: facts.langCookie, value: lang, url: base }]);
-              await signIn(context, base, role);
-              if (served === null) {
-                const v = await context.request.get(`${base}/brain/version.json`).catch(() => null);
-                served = v?.ok() ? ((await v.json().catch(() => ({}))).sha ?? "") : "";
-              }
-              const page = await context.newPage();
-              await page.goto(`${base}${path}`, { waitUntil: "networkidle", timeout: 60_000 });
-              // a dialog or a toast left open is not the screen
-              await page.keyboard.press("Escape").catch(() => {});
-              const masked = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
-              await page.screenshot({ path: join(out, name), type, ...(type === "jpeg" ? { quality: 72 } : {}) });
-              writeFileSync(
-                join(out, `${name}.json`),
-                `${JSON.stringify({ screen: s.id, role, width, height: SIZES[width].height, lang, path: s.path, at: page.url().replace(base, "").split("?")[0], site: site ? "test site" : "local build", served: served || null, taken: new Date().toISOString(), known: "seen", madeUp: madeUp.said, masked }, null, 2)}\n`,
-              );
-              made.push(name);
-            } catch (e) {
-              missed.push(`${name}: ${clean(e)}`);
-            } finally {
-              await context.close();
+      for (const { s, slot, path } of g.screens) {
+        // the screen itself, then each of its states that says how it is reached: a query (a tab), or the exact words of
+        // a button to press (a dialog)
+        for (const state of [null, ...s.states.filter((x) => x.query || x.press)]) {
+          const at = { ...slot, state: state?.id ?? null };
+          const name = `${s.id}${state ? `--${state.id}` : ""}.${g.role}.${g.width}.${g.lang}.${ext}`;
+          const page = await context.newPage();
+          try {
+            await page.goto(`${base}${path}${state?.query ? `?${state.query}` : ""}`, { waitUntil: "networkidle", timeout: 60_000 });
+            const landed = new URL(page.url()).pathname;
+            if (landed !== path && landed !== s.lands) {
+              const where = paramsOf(s.path).length ? "another page" : landed;
+              miss(at, { code: "elsewhere", at: where }, `the product opened ${where} instead`);
+              continue;
             }
+            // the page must really be in the language it was asked for: its direction says so
+            if (g.lang !== langs[0]) {
+              const rtl = await page.evaluate(() => getComputedStyle(document.documentElement).direction === "rtl");
+              if (rtl !== RTL.has(g.lang) && RTL.has(g.lang) !== RTL.has(langs[0])) {
+                miss(at, { code: "failed", say: `the page did not turn to «${g.lang}»` }, `the page did not turn to «${g.lang}»`);
+                continue;
+              }
+            }
+            if (state?.press) {
+              await page.getByRole("button", { name: typeof state.press === "object" ? state.press[g.lang] : state.press, exact: true }).first().click({ timeout: 10_000 });
+              await page.waitForLoadState("networkidle").catch(() => {});
+            }
+            // a dialog or a toast left open is not the screen (a state that is one keeps it)
+            else await page.keyboard.press("Escape").catch(() => {});
+            const masked = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
+            // a busy machine's browser may refuse the first time: asked three times before it is said
+            for (let k = 1; ; k++)
+              try {
+                await page.screenshot({ path: join(out, name), type, ...(type === "jpeg" ? { quality: 72 } : {}) });
+                break;
+              } catch (e) {
+                if (k === 3) throw e;
+                await new Promise((ok) => setTimeout(ok, 500 * k));
+              }
+            // a path with a parameter is recorded by its pattern: a sample's value is nobody's to read in a record
+            const record = { screen: s.id, ...(state ? { state: state.id } : {}), role: g.role, width: g.width, height: SIZES[g.width].height, lang: g.lang, path: s.path, at: paramsOf(s.path).length ? s.path : landed, site: site ? "test site" : "local build", served: served || null, taken: new Date().toISOString(), known: "seen", madeUp: madeUp.said, masked };
+            writeFileSync(join(out, `${name}.json`), `${JSON.stringify(record, null, 2)}\n`);
+            made.push(name);
+            if (!state) delete why[slotName(slot)];
+          } catch (e) {
+            miss(at, { code: "failed", say: clean(e) }, clean(e));
+          } finally {
+            await page.close();
           }
         }
       }
+      await context.close();
     }
   } finally {
     await browser?.close();
     server?.kill();
   }
-  return { made, missed };
+  // why each slot has no picture, for the map's tiles: kept only for slots there still are
+  const slots = new Set(map.screens.filter((x) => !x.dev).flatMap((s) => slotsOf(s, langs).map(slotName)));
+  const rest = Object.fromEntries(Object.entries(why).filter(([k]) => slots.has(k)).sort(([x], [y]) => (x < y ? -1 : 1)));
+  if (Object.keys(rest).length) writeFileSync(join(out, "missed.json"), `${JSON.stringify({ about: "Why these pictures were not taken, written by `brain shots`: the map says it on each tile.", missed: rest }, null, 2)}\n`);
+  else rmSync(join(out, "missed.json"), { force: true });
+  return { made, missed: missedLines };
 }
+
+/** The two lines every closing check prints: the pictures of the screens' slots, and the screens' names. */
+export const countLines = (c) => [
+  `pictures: ${c.pictures} of ${c.of} (each role that opens a screen × 390 and 1280 × each language)${c.waits ? `; ${c.waits} wait for a person` : ""}; ${c.withNone.length} of ${c.screens} screens have none`,
+  `names: ${c.named} of ${c.screens} screens named in each language`,
+];
+const whyWords = (w) =>
+  w.code === "sample" ? `needs a sample for [${w.param}]` : w.code === "waits" ? `waits for a person: ${w.say.en ?? Object.values(w.say)[0]}` : w.code === "elsewhere" ? `the product opened ${w.at} instead` : w.code === "failed" ? w.say : "not taken yet: run brain shots";
 
 // ── the command ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -879,12 +1078,13 @@ export async function main(argv, { cwd = process.cwd(), say = console.log } = {}
   }
   if (command === "check") {
     const strict = rest.includes("--strict");
-    const { warned, failed } = await review(root, { strict });
+    const { warned, failed, coverage: covered } = await review(root, { strict });
     const fails = strict ? [...failed, ...warned] : failed;
     if (fails.length) say(`office/brain: failed ${fails[0]}${fails.length > 1 ? ` (and ${fails.length - 1} more)` : ""}`);
     else if (warned.length) say(`office/brain: passed, with ${warned.length} warning${warned.length > 1 ? "s" : ""}: ${warned[0]}`);
     else say("office/brain: passed");
     for (const l of [...fails.slice(1), ...(fails.length ? [] : warned.slice(1))]) say(`  ${l}`);
+    for (const l of countLines(covered)) say(`  ${l}`);
     return fails.length ? 1 : 0;
   }
   if (command === "data") {
@@ -892,14 +1092,33 @@ export async function main(argv, { cwd = process.cwd(), say = console.log } = {}
     say(`brain data ${VERSION}: ${r.files} files in ${slashed(relative(root, r.out))}; brain/map.json untouched`);
     return 0;
   }
+  // the closing check's own refusal: under the stated share of pictures (80 % unless said), or with a screen that has
+  // no name, the work is not «done», and each gap is named with its reason
+  if (command === "done") {
+    const at = rest.indexOf("--share");
+    const share = at < 0 ? 0.8 : Number(rest[at + 1]);
+    if (!(share > 0 && share <= 1)) {
+      say("brain done: --share wants a number over 0, up to 1");
+      return 2;
+    }
+    const { coverage: c } = await review(root);
+    for (const l of countLines(c)) say(l);
+    const by = {};
+    for (const g of c.gaps) (by[`${g.screen}: ${whyWords(g.why)}`] ??= []).push(`${g.role} ${g.width} ${g.lang}`);
+    for (const [k, v] of Object.entries(by)) say(`  ${k} (${v.length})`);
+    if (c.unnamed.length) say(`  no name in each language: ${c.unnamed.join(", ")}`);
+    const ok = c.share >= share && !c.unnamed.length;
+    say(ok ? `done: ${Math.round(c.share * 100)} % of the pictures that can be taken, and every screen named` : `not done: ${Math.round(c.share * 100)} % of the pictures that can be taken (${Math.round(share * 100)} % is asked for)${c.unnamed.length ? `, and screens without their names: ${c.unnamed.length}` : ""}`);
+    return ok ? 0 : 1;
+  }
   if (command === "shots") {
     const onSite = rest.includes("--site");
-    const r = await shots(root, { only: rest.filter((x) => !x.startsWith("--")), site: onSite ? office(root).testSite || null : null });
+    const r = await shots(root, { only: rest.filter((x) => !x.startsWith("--")), missing: rest.includes("--missing"), site: onSite ? office(root).testSite || null : null });
     say(`brain shots: ${r.made.length} pictures in brain/shots/, from ${onSite ? "the test site" : "a local build"}${r.missed.length ? `; ${r.missed.length} not taken:` : ""}`);
     for (const m of r.missed) say(`  ${m}`);
     return r.missed.length ? 1 : 0;
   }
-  say("brain generate [--data] · brain data · brain check [--strict] · brain shots [--site] [<screen id>…]");
+  say("brain generate [--data] · brain data · brain check [--strict] · brain done [--share 0.8] · brain shots [--site] [--missing] [<screen id>…]");
   return 2;
 }
 

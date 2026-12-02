@@ -9,14 +9,14 @@ The pages are one prebuilt bundle, `brain-ui/`. It has no framework dependency a
 - `brain.js` (the pages, in the browser);
 - `brain.css`;
 - `words.json` (every word, every language: no word is written into a page);
-- `brain.mjs` (the program run in Node: `generate`, `check`, `shots`);
+- `brain.mjs` (the program run in Node: `generate`, `check`, `done`, `shots`);
 - `VERSION`.
 
 The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md` (installed with it by `npx skills add HaithamAlduais/brain-office-skills`). Copy it from there:
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.2.8
+cat "$S/brain-ui/VERSION"                    # must print 0.3.0
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,7 +25,7 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.2.8
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.3.0
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the route file below, the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.2.8) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.3.0) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made.
 
 ### 5.2 The pages' data, and the map
@@ -220,6 +220,71 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
 - **Where a page cannot do a thing, it says what to say in the chat instead.** For example, «To accept it, say "accept #47" in your chat».
 - The pages have no sign-in, no store, no percentage of done, and no place on the live site.
 
+### 5.7 The screens' names, samples and pictures
+
+**`brain/screens.json`** holds what the code cannot say about a screen, by the screen's id in `brain/map.json`. Every part is optional but the names:
+
+```json
+{
+  "books": { "names": { "en": "Books", "ar": "الكتب" } },
+  "booksId": {
+    "names": { "en": "One book", "ar": "كتاب" },
+    "sample": { "id": "a-made-up-book" },
+    "states": [
+      { "id": "loans", "en": "Its loans", "ar": "إعاراته", "query": "tab=loans" },
+      { "id": "lend", "en": "Lend it", "ar": "أعره", "press": { "en": "Lend", "ar": "أعر" } }
+    ]
+  },
+  "start": { "names": { "en": "Start", "ar": "البداية" }, "lands": "/books" },
+  "pay": { "names": { "en": "Pay", "ar": "ادفع" }, "waits": { "en": "a test card at the payment provider", "ar": "بطاقة تجريبية عند مزوّد الدفع" } }
+}
+```
+
+- **`names`:** what the person calls the screen, in each language the product speaks.
+- **`sample`:** a value for each parameter of its path (`/books/[id]`), from a **made-up record of the test site**. A value that opens something by itself (a signed link, an invitation) is never written here: the sign-in reader gives it at run time (`samples`, below), and no record or line holds it.
+- **`states`:** a tab or a dialog worth its own picture. `query` opens it by the address; `press` presses the button with exactly these words. A state with neither is only listed.
+- **`lands`:** the page it is meant to open, when it always goes on to another. Any other page it lands on is not its picture, and is said.
+- **`widths`:** `[390]` for a page only a phone shows (a «More» page the desktop's menu replaces), `[1280]` for one only a desktop shows. Say it only when the code says it.
+- **`waits`:** what only a person can give before it can be taken.
+
+**The language,** in `brain/office.json`: `"languages": ["en", "ar"]`, the first one the product opens in, and how a browser asks for another: `"langCookie": "<the cookie's name>"` or `"langStorage": "<the key in the browser's own storage>"`. Read it from the product's code. Without it only the first language can be taken, and the program says so for every other.
+
+**The sign-in,** `brain/readers/signin.mjs`. The capture needs it even where the product has no sign-in, because it says which words may be shown:
+
+```js
+// How the capture signs in on the test site, and what a picture may show.
+// Every text that is not the product's own word or its made-up data is covered before the picture is taken.
+export const madeUp = {
+  words: ["app/"],            // the files that hold the product's own words; a folder ends in "/"
+  data: ["tests/seed.sql"],   // the files that hold its made-up test data
+};
+export const format = "jpeg"; // or "png"
+/** Signs this browser in as a role on the test site. «public» stays signed out. */
+export default async function signIn(context, base, role) {
+  if (role === "public") return;
+  const page = await context.newPage();
+  // the test sign-in's value is read here by its NAME (process.env.<NAME>), never written in this file
+  await page.goto(`${base}/<test sign-in>?as=${encodeURIComponent(role)}`);
+  await page.close();
+}
+// Optional: prepare(context, base) for the hosting's own sign-in · secrets() the values no error may carry ·
+// noRole = true where it can sign in a person who has no role yet ·
+// samples(root) => ({ "<screen id>": { "<parameter>": "<value>" } }) for values that must not be written
+```
+
+**Take them:**
+
+```sh
+node brain-ui/brain.mjs shots --site               # every screen, from the test site (needs Playwright in the product)
+node brain-ui/brain.mjs shots --site --missing     # only those with no picture
+node brain-ui/brain.mjs shots --site books booksId # only these, after an order that touched them
+node brain-ui/brain.mjs done                       # the count, each gap with its reason; refuses under 80 %
+```
+
+- Without `--site` it takes them from the built product on this machine.
+- **Look at the pictures before you commit them:** no real person's name, figure or face may be left uncovered.
+- Commit `brain/shots/` alone, on a branch of its own, by a pull request into the test branch. `brain/shots/missed.json` goes with it: the map reads each tile's reason there.
+
 ### 5.6 The faults met, and their mends (each is already in the bundle and route above: keep them)
 
 | Fault | Its mend |
@@ -232,6 +297,8 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
 | A sketch's saved page could run its scripts with the site's origin | the saved page is served with `content-security-policy: sandbox allow-scripts`, by one rule shared with the bundle: `orders/<n>/[v<k>/]<name>.html` |
 | An order's pictures in a comment broke after the merge | link pictures by the sketch's **commit**, never its branch (the branch is deleted at the merge) |
 | Pictures carried a development server's badge, and a stray `AGENTS.md` appeared in the app's folder | snapshots come from the test site or a built and started product, never a development server; commit only the files you named |
+| The map was not the product: half its pictures missing in one language, tiles blank, ids or a module's name for names, a live page of another role drawn over a picture, a new screen's sketch nowhere, every order «proposed» | every tile has a picture or its reason; both languages; names in `brain/screens.json`; live pages only when asked for; every sketch has its lane and its title; the stage from `order.json`; and one owner for the capture, the master (SKILL.md, 6a) |
+| A picture of the home page stood for a screen that had sent the capture there | a page that opened another page is no picture of it: not kept, not counted, and the tile says where it went (`lands` where that is meant) |
 | The live site could have shipped the pages' data | the data folder is `<app>/.brain/data/` (never under the static folder, never committed), and the guard fails a non-Brain build that holds it |
 | The hosted test site's own sign-in broke the test sign-in's call to the database | pass the host's bypass as its cookie, not as a header on every request |
 

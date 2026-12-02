@@ -83,6 +83,7 @@ Work on one branch, cut from the test branch:
 | `brain/decisions/` | one file per decision, `NNNN-short-name.md` (numbers never reused): title, status (`taken` · `replaced by NNNN`), date, who, what, why. `0000-owner-decisions.md` holds the owner's standing decisions in short lines, read before every order | ask for the decisions already taken; read old ADRs if any | stage 3 (one per stack choice: `<decision> — over: <alternative> — because: <why>`) |
 | `brain/memory/` | one fact per file, `<short-name>.md`, first line says when it is useful: what the product is, what a person asked or corrected (their words, the date), what went wrong and why | what you learned while doing this step | as learned |
 | `brain/orders/<n>/` | an order's sketch (4.3) | — | stage 4 (first screens) |
+| `brain/screens.json` | each screen's name in each language, a made-up sample for its parameters, its states, what it waits for (`pages.md`, 5.7) | each screen's own heading and menu words | stage 4 |
 | `brain/shots/` | `<screenId>.<role>.<390\|1280>.<lang>.png`, each with a same-name `.json` record (4.3) | `node brain-ui/brain.mjs shots --site` against the test site | stage 5 |
 | `brain/missions/<n>.md` | the report of an order of kind `mission` | — | — |
 | `brain/found/` | the founding records (4.5) | — | stages 0–6 |
@@ -279,7 +280,8 @@ The person's own lines go below this line and are never rewritten.
 |---|---|
 | `sketch.md` | the order in words (form below); always there |
 | `sketch.json` | what the sketch draws (form below) |
-| `pulls.json` | the order's pull requests, written by the master: `[{"n": 3, "kind": "sketch", "state": "open", "head": "<sha>"}]`; the order's `/brain` page lists them with their links (bundle 0.2.9) |
+| `order.json` | the order's stage and title, written by the master at each step (SKILL.md, 6a): `{"stage": "proposed", "title": {"en": "…", "ar": "…"}}`. Stages: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` · `released` |
+| `pulls.json` | the order's pull requests, written by the master: `[{"n": 3, "kind": "sketch", "state": "open", "head": "<sha>"}]`; the order's `/brain` page lists them with their links |
 | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png` | the pictures. `screenId` is the real screen's id from `brain/map.json`; `before` is today, `after` the change. Sizes 390×844 and 1280×900 |
 | `<screenId>.after.html` | for a change on an existing screen: the real page saved and changed (the saved-page rule, pages.md, 5.6) |
 | `v1/`, `v2/`, `v3/` | only when the order leaves a real choice. Each holds its own pictures; `sketch.md` and `sketch.json` stay at the root and describe all |
@@ -460,8 +462,9 @@ gh repo view <R> --json defaultBranchRef --jq .defaultBranchRef.name            
 git ls-remote --heads origin <test> <live>                                       # both
 gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 22 names
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
-ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.2.8
-node brain-ui/brain.mjs check                                                    # office/brain: passed
+ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.0
+node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
+node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason
 git diff --raw origin/<test>...HEAD | grep -c 120000                             # 0
 gh pr view <pr> --repo <R> --json state,isDraft,headRefOid                       # the pull request
 curl -s -o /dev/null -w '%{http_code}\n' <test site>/brain/version.json          # 200 after the merge (with the host's bypass where needed)
@@ -485,6 +488,7 @@ Show the person one table, then one line of what is theirs to do:
 | issue form | … | opened `…/issues/new/choose`? | … |
 | `brain/` files | list | — | … |
 | map: screens read | n screens, `notRead` lines | — | … |
+| pictures and names on the map | «pictures: N of M», «names: N of M», as `done` printed them | `/brain/map` at 1280 and 390, each language | each gap and its reason; what waits for the person |
 | bundle `brain-ui/` | version | — | … |
 | `/brain` route and build guard | … | — | … |
 | draft pull request | `#<pr>`, head `<sha>` | — | … |

@@ -43,6 +43,8 @@ The master (SKILL.md) names each one again at the step where it bites.
 - **An outside service's price is measured once for real before anyone is charged by it:** one real call, its real bill read back. Reason: a list price, a free tier and a cached rate each differ from what is billed.
 - **A full run that was interrupted proves nothing,** and is said so: name what ran, what did not, and run it again whole. Reason: the step that did not run is the one nobody looked at.
 - **A product may build its phone and desktop screens with different code,** so a change seen at one width says nothing about the other. Reason: a button added to the desktop table was missing from the phone list, which another function drew.
+- **A map that shows half the product is worse than none.** Every screen is a tile with a picture or its reason, every name is words in the page's language, every sketch is there with its stage, and one role owns the capture. Reason: a product's map stood for weeks with pictures in one language only, nine blank screens, ids for names and every landed order still «proposed», because the capture had run once, by hand, and was nobody's step.
+- **A picture proves only the page it landed on.** Reason: five pictures of a home page stood for two screens that had sent the capture there, and were counted as theirs.
 - **Another team's cards and labels are theirs:** the office touches only issues labelled `office` and makes its labels beside theirs. Reason: a team's own way of working breaks quietly when a tool relabels or closes its cards.
 
 ## From a person's hour with the master, on a real product

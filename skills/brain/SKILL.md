@@ -5,7 +5,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 
 # The Brain and its office
 
-**Version 2026.11.30.** At the start of a sitting, say in one line which version you read and how to get the newest: run the install line again, `npx skills add HaithamAlduais/brain-office-skills`. Never say you re-read a file you did not open. If you find an older skill named `office` beside this one, say so: it is the old half of this skill, and the person removes it (`.claude/skills/office` or `.agents/skills/office`).
+**Version 2026.12.02.** At the start of a sitting, say in one line which version you read and how to get the newest: run the install line again, `npx skills add HaithamAlduais/brain-office-skills`. Never say you re-read a file you did not open. If you find an older skill named `office` beside this one, say so: it is the old half of this skill, and the person removes it (`.claude/skills/office` or `.agents/skills/office`).
 
 This is one skill. **This file is the spine:** read it whole, every time. The long parts sit in files beside it, and this file names each one at the step that needs it. Read that file then, whole. **If your session is compacted, read this file again before you go on.**
 
@@ -69,7 +69,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
       - **the pages:** `pages.md`;
       - **one draft pull request:** `setup-brain.md`, 5.7.
    4. Merge it on the yes they gave with their answers (or ask once, if they did not), because the first sketch is cut from the test branch.
-   5. Show the closing check (`setup-brain.md`, section 7).
+   5. Take the pictures and name the screens (section 6a), then show the closing check (`setup-brain.md`, section 7).
    6. **Then go on with their order in the same sitting.**
 3. **Brain there:** go straight to the order (section 5). «Work now» writes nothing into the product to start: no role files, no guide. Product-specific notes for the roles are optional, and go in only as a pull request the person reads.
 4. **«Set up the office»:** section 7.
@@ -113,21 +113,21 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
    2. Start the **sketcher** worker. The sketch's form is `setup-brain.md`, 4.3.
    3. **Pictures only on made-up data.** Reason: real names and figures leak into every sketch that copies a picture. A product's own committed sample or test data counts as made-up when it holds no real person's private data (public facts such as published book titles are fine); real users' records never do.
    4. Read its hand-back, and check that its files are only under `brain/orders/<n>/` and add no link (`git diff --raw` shows no mode `120000`).
-   5. Add `brain/orders/<n>/pulls.json` (section 6), push, and open a draft pull request into `<test>` with `Refs #<n>` and the order's Brain link; then write its number and head into `pulls.json` and push again.
+   5. Add `brain/orders/<n>/order.json` with the stage `proposed` (section 6a) and `pulls.json` (section 6), push, and open a draft pull request into `<test>` with `Refs #<n>` and the order's Brain link; then write its number and head into `pulls.json` and push again.
    6. Write `<!-- office:sketch round=<N> -->`.
 3. **Fresh eyes.**
    1. Start the **eyes** worker, in a new context.
    2. Gaps: back to step 2, in the next round.
    3. «No gaps»: label `ready`.
 4. **The person.** Bring the pictures, the three lists of checks and any questions, each with your recommended answer. When the fresh eyes stopped with small gaps left (label `needs-human`), bring those gaps too: the person may accept from `needs-human` just as from `ready`.
-   - **«accept»:** merge the sketch's pull request, label `accepted`, and comment the version and the commit they saw (3.5 D).
+   - **«accept»:** write the stage `accepted` into `order.json` on the sketch's branch, push, merge the sketch's pull request, label `accepted`, and comment the version and the commit they saw (3.5 D).
    - **«wrong: …»:** write it as a `wrong:` comment, label `not-ready`, and go back to step 2.
 5. **Build (3.5 E).**
    1. Cut `build/<n>-<short>` (or `fix/<n>-<short>`) from `origin/<test>`.
    2. Start the **builder** worker on the accepted version.
    3. **The database first:** code never goes live, or onto a shared test site, before its database change. Two builders in parallel never give two database changes the same version.
    4. Read its hand-back.
-   5. Push, and open the pull request with `Closes #<n>` and the order's Brain link; add it to `brain/orders/<n>/pulls.json` on the build's branch, and push again.
+   5. Push, and open the pull request with `Closes #<n>` and the order's Brain link; add it to `brain/orders/<n>/pulls.json` and write the stage `on-test` into `order.json`, both on the build's branch, and push again before the check (the merge is at the checked head).
    6. Write `<!-- office:build round=<N> -->`.
 6. **Check (3.5 F).**
    1. Start the **checker** worker, in a fresh context, never the builder's.
@@ -147,14 +147,15 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
 8. **On test (3.5 H).**
    1. When the test site serves the merge (its `/brain/version.json` reports a commit that **contains** the merge), look at it there as the role, at 1280 and 390.
    2. **A route that ships files is proven on the served site,** never by a local server.
-   3. Write `<!-- office:on-test -->`, label `on-test`, close the issue, update the status comment, and tell the person where to look.
-   4. With no test site yet, «the test site» is the product built and started at the test branch, and you say so. To show a sketch there before it is merged, build and start the sketch's branch instead; its pages then report that branch's commit, and you say so.
+   3. **Take the pictures again** of the screens the order touched (section 6a), and see on `/brain/map` that its tiles and its stage are right.
+   4. Write `<!-- office:on-test -->`, label `on-test`, close the issue, update the status comment, and tell the person where to look.
+   5. With no test site yet, «the test site» is the product built and started at the test branch, and you say so. To show a sketch there before it is merged, build and start the sketch's branch instead; its pages then report that branch's commit, and you say so.
 
 ## 6. GitHub done properly, on every order
 
 - **Every pull request carries its order's Brain link, and the order's page carries its pull requests:**
   - the body of each pull request names, beside `Refs #<n>` or `Closes #<n>`, the order's Brain link `<test site>/brain/orders/<n>`, or, with no test site, the folder's path in the repository, `brain/orders/<n>/`;
-  - the master writes `brain/orders/<n>/pulls.json` (`[{"n": <pr>, "kind": "sketch|build|fix", "state": "draft|open|merged|closed", "head": "<sha>"}]`) and commits it with the sketch, then with the build, so the order's `/brain` page lists each pull request with its link, its state and its head (bundle 0.2.9; the page reads no GitHub by itself);
+  - the master writes `brain/orders/<n>/pulls.json` (`[{"n": <pr>, "kind": "sketch|build|fix", "state": "draft|open|merged|closed", "head": "<sha>"}]`) and commits it with the sketch, then with the build, so the order's `/brain` page lists each pull request with its link, its state and its head (the page reads no GitHub by itself);
   - the status comment lists both.
 - **Every pull request you open is linked to its order:**
   - the body holds `Closes #<n>` for a build, or `Refs #<n>` for a sketch, so the order's «Development» panel shows it;
@@ -173,6 +174,31 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
   2. Run the product's own checks on this machine.
   3. Post each result as a commit status `office/<check>`.
   - A required check from Actions would then refuse the merge: say so, and leave that branch's protection to the person.
+
+## 6a. The screen map is complete by rule, and you own it
+
+`/brain/map` is where the person sees the whole product. These hold after every step; the commands are in `pages.md`, 5.7.
+
+- **Every screen the router has is a tile.** It shows a picture, or says in words why it has none and what would take one. A blank tile is a fault.
+- **Every screen has its name in each language** the product speaks, in `brain/screens.json` (or the product's screens reader). You write them when the Brain is built, from the screen's own heading and menu words, and with every new screen. A screen without one reads as the words of its id, and the check counts it as not named.
+- **You take the pictures. Nobody else will:**
+  1. after the Brain is built;
+  2. after every order lands on test, for the screens it touched;
+  3. at each release, for every screen.
+
+  Each role, 390 and 1280, each language. Every picture says when it was taken and at which commit.
+- **Every sketch is on the map the moment its folder is there,** by itself: tied to the screen it changes, or as a tile of its own for a brand-new screen. So its words must be right: in `sketch.json`, the order and each screen have a title per language, `{"en": "…", "ar": "…"}`, never an id.
+- **You write the order's stage** into `brain/orders/<n>/order.json`, `{"stage": "…", "title": {"en": "…", "ar": "…"}}`, so the map is right with no token:
+
+  | Stage | Written when | In which pull request |
+  |---|---|---|
+  | `proposed` | the sketch is drawn | the sketch's |
+  | `accepted` | the person accepts, before the merge | the sketch's |
+  | `on-test` | the build is ready for its check | the build's (it becomes true by its merge) |
+  | `released` | the live site serves it | a small one into the test branch (`release.md`, 6) |
+
+- **«Done» is refused by a count:** `node brain-ui/brain.mjs done` prints «pictures: N of M» and «names: N of M», names each gap with its reason, and refuses under 80 % of the pictures that can be taken, or with a screen unnamed. Print its lines as they are, and never say the map is done when it refused.
+- **What only the person can give is listed for them, once:** a test sign-in for a role that has none, a made-up record for a screen that needs one, a paid step. Write it as the screen's `waits` in `brain/screens.json`; its tile says it.
 
 ## 6b. At the end of every sitting: write the state for whoever comes next
 

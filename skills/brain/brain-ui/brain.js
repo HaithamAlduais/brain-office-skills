@@ -1,6 +1,6 @@
 // The Brain's pages in the browser. Plain browser code, no framework, no build:
 // (one of two hand-kept files of the bundle, with brain.mjs: this one runs in the browser, brain.mjs in Node; neither
-// is built from the other, and each is tested on its own; the tests are not published with this copy)
+// is built from the other, and each is tested on its own, in the repository's tests/)
 // the product serves this file at /brain/ui/brain.js inside the bundle's own document (index.html), so neither the
 // product's styles nor its scripts meet the Brain's. Every page reads the data that `brain generate` wrote
 // (/brain/data/<name>.json), the product's own pages framed on the same origin, and the read-only list of the office's
@@ -30,6 +30,7 @@
 
   // ── words ──────────────────────────────────────────────────────────────────────────────────────────────────────────
   let WORDS = { en: {} };
+  let ORDERS = [];
   let SITE = { languages: ["en"], product: null, repo: "" };
   let lang = "en";
   const t = (k, v = {}) => String(WORDS[lang]?.[k] ?? WORDS.en?.[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? `{${x}}`));
@@ -43,7 +44,6 @@
   // ── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   const cache = new Map();
   /** One data file, read once: null when it is not there. */
-  let MODULES = {};
   const load = (name) => {
     if (!cache.has(name))
       cache.set(
@@ -52,7 +52,7 @@
           if (r.status === 404) return null;
           if (!r.ok) throw new Error(t("errStatus", { name, status: r.status }));
           const data = await r.json();
-          if (name === "map" && data?.modules) MODULES = data.modules;
+          if (name === "orders" && data?.orders) ORDERS = data.orders;
           return data;
         }),
       );
@@ -149,7 +149,7 @@
   const gh = (path) => (SITE.repo ? `https://github.com/${SITE.repo}/${path}` : "");
   const ghFile = (file, line) => gh(`blob/${SITE.testBranch || "test"}/${file}${line ? `#L${line}` : ""}`);
   const fileLink = (file, text) => (file && SITE.repo ? ext(ghFile(file), text ?? mono(file)) : mono(file ?? ""));
-  const STAGE_COLOR = { office: "#5319e7", proposed: "#d4c5f9", "not-ready": "#e4e669", ready: "#0e8a16", "needs-human": "#d93f0b", accepted: "#1d76db", "on-test": "#0052cc", "prio:1": "#b60205", "prio:2": "#d93f0b", "prio:3": "#fbca04", "prio:4": "#c2e0c6" };
+  const STAGE_COLOR = { office: "#5319e7", proposed: "#d4c5f9", "not-ready": "#e4e669", ready: "#0e8a16", "needs-human": "#d93f0b", accepted: "#1d76db", "on-test": "#0052cc", released: "#0b6b3a", "prio:1": "#b60205", "prio:2": "#d93f0b", "prio:3": "#fbca04", "prio:4": "#c2e0c6" };
   const lum = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -164,6 +164,8 @@
   };
   const prio = (n) => label(`prio:${n}`, `P${n}`);
   const STAGES = ["not-ready", "ready", "needs-human", "accepted", "on-test"];
+  // the stages an order on the map may be at: the issue's, and the two ends only its own file says
+  const MAP_STAGES = ["proposed", ...STAGES, "released"];
 
   // ── roles and pictures ─────────────────────────────────────────────────────────────────────────────────────────────
   const ROLE_COLORS = ["#4f6bed", "#2f80ed", "#e8912d", "#8e4ec6", "#12a594", "#d6409f"];
@@ -174,26 +176,41 @@
   const dots = (s) => `<span class="dots">${s.roles.map(dot).join("")}</span>`;
   /** Whether a role may open a screen: «public» opens to everyone, signed in or not. */
   const opens = (s, role) => !role || s.roles.includes(role) || s.roles.includes("public");
-  /** A screen's picture: the role's own, else the first role's, at this width, else the phone's, else in the first
+  /** A screen's picture: the role's own, else the first role's, at this width, else the phone's, else in another
    *  language; null when none was taken. */
   const shot = (map, s, role, w = width()) => {
-    const all = map.shots.filter((x) => x.screen === s.id);
-    const first = SITE.languages[0];
+    const all = map.shots.filter((x) => x.screen === s.id && !x.state);
     const tries = [
       [role, w, lang],
       [s.roles[0], w, lang],
       [role, 390, lang],
       [s.roles[0], 390, lang],
-      [role, w, first],
-      [s.roles[0], w, first],
-      [s.roles[0], 390, first],
+      ...SITE.languages.flatMap((x) => [
+        [role, w, x],
+        [s.roles[0], w, x],
+        [s.roles[0], 390, x],
+      ]),
     ];
     for (const [r, wd, l] of tries) {
       const found = all.find((x) => x.role === r && x.width === wd && x.lang === l);
-      if (found) return { src: `${BASE}/files/shots/${found.file.split("/").pop()}`, own: r === role, width: wd };
+      if (found) return { src: `${BASE}/files/shots/${found.file.split("/").pop()}`, own: r === role, width: wd, lang: l, taken: found.taken, served: found.served };
     }
     return null;
   };
+  /** Why a screen has no picture, in words, and what would capture it: never a silent blank. */
+  const whyNone = (s) => {
+    const w = s.why ?? { code: "notYet" };
+    if (w.code === "waits") return t("whyWaits", { what: named(w.say, "") || Object.values(w.say ?? {})[0] || "" });
+    if (w.code === "sample") return t("whySample", { param: w.param });
+    if (w.code === "elsewhere") return t("whyElsewhere", { at: w.at });
+    if (w.code === "failed") return t("whyFailed", { what: w.say });
+    return t("whyNotYet");
+  };
+  const noShot = (s, cls = "") => `<span class="noshot ${cls}"><span><b>${esc(t("noPicture"))}</b><span dir="auto">${esc(whyNone(s))}</span>${mono(s.path)}</span></span>`;
+  /** A picture's language, when it is not the page's: the tile says so instead of passing it off as this language's. */
+  const otherLang = (p) => (p && p.lang && p.lang !== lang ? `<span class="badge lang">${esc(t("pictureIn", { lang: t(`lang_${p.lang}`) }))}</span>` : "");
+  /** When a picture was taken and at which commit. */
+  const takenLine = (p) => (p?.taken ? t(p.served ? "takenAt" : "takenOn", { date: p.taken.slice(0, 10), sha: (p.served ?? "").slice(0, 7) }) : "");
   const ARABIC = /[\u0600-\u06ff]/;
   const titleOf = (title) => {
     if (title && typeof title === "object") return named(title, "");
@@ -204,23 +221,35 @@
     if (!ar.length || !other.length) return String(title ?? "");
     return (lang === "ar" ? ar : other).join(" · ");
   };
-  /** A sketch screen's title: {en, ar} in the page's language, a plain string as it is, else its id. */
-  const screenTitle = (title, id) => (title && typeof title === "object" ? named(title, id) : typeof title === "string" && title ? title : id);
+  /** The words of an id: «shelfOfMember» reads «Shelf of member». */
+  const wordsOf = (id) => {
+    const s = String(id ?? "").replace(/[-_.]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim().toLowerCase();
+    return s ? s[0].toUpperCase() + s.slice(1) : "";
+  };
+  /** A sketch screen's title: {en, ar} in the page's language, a plain string as it is, else the words of its id. */
+  const screenTitle = (title, id) => (title && typeof title === "object" ? named(title, "") || Object.values(title)[0] || wordsOf(id) : typeof title === "string" && title ? title : wordsOf(id));
   const pathOf = (s) => s.path.replace(/\[([^\]]+)\]/g, (_, k) => encodeURIComponent(s.sample?.[k] ?? k));
-  const screenName = (s) => named(s.names, "") || named(MODULES[s.module]?.names, "") || s.id;
+  const screenName = (s) => named(s.names, "") || wordsOf(s.id);
 
   // the orders: their pictures, and the stage of their issue when the issues are known
   const picUrl = (p) => `${BASE}/files/${p.file.replace(/^brain\//, "")}`;
+  /** The newest version that has a picture of this view (and screen): the map and the lists show that one. */
+  const newestPictured = (o, screenId, when) => Math.max(1, ...o.pictures.filter((p) => p.view === when && (!screenId || p.screen === screenId)).map((p) => p.v));
   /** An order's picture: this view, version, screen and state, at this width and language, else the nearest. */
-  const orderPic = (o, screenId, when, w = width(), v = 1, state = null, l = lang) => {
+  const orderPic = (o, screenId, when, w = width(), v = newestPictured(o, screenId, when), state = null, l = lang) => {
     const pick = (wd, ln) => o.pictures.find((p) => p.view === when && p.v === v && p.width === wd && p.lang === ln && (!screenId || p.screen === screenId) && (!state || p.state === state));
-    const first = SITE.languages[0];
-    const p = pick(w, l) ?? pick(390, l) ?? pick(1280, l) ?? pick(w, first) ?? pick(390, first) ?? pick(1280, first);
+    // another language's picture before none: the product's first, then any it has
+    const p = [l, ...SITE.languages].reduce((found, x) => found ?? pick(w, x) ?? pick(390, x) ?? pick(1280, x), null);
     return p ? picUrl(p) : null;
   };
-  const stageOf = (tasks, n) => tasks?.find((x) => x.n === n)?.stage ?? null;
+  /** An order's stage: its issue's where the issues are read, else the one the master wrote in its order.json, which is
+   *  also the only place that says «released». */
+  const stageOf = (tasks, n) => {
+    const own = ORDERS.find((x) => x.n === n)?.stage ?? null;
+    return own === "released" ? own : (tasks?.find((x) => x.n === n)?.stage ?? own);
+  };
   const waiting = (orders, tasks) => orders.filter((o) => stageOf(tasks, o.n) === "ready");
-  const orderTitle = (o, tasks) => named(o.title) || tasks?.find((x) => x.n === o.n)?.title || `#${o.n}`;
+  const orderTitle = (o, tasks) => named(o.title) || Object.values(o.title ?? {})[0] || tasks?.find((x) => x.n === o.n)?.title || `#${o.n}`;
 
   // ── a device frame: a page at its real width, scaled to the room it has ────────────────────────────────────────────
   const frame = (src, dev = device, cls = "") => `<div class="device ${dev} ${cls}" data-w="${SIZE[dev][0]}" data-h="${SIZE[dev][1]}"><div class="screenbox"><iframe src="${esc(src)}" title="${esc(t("liveFrame"))}" loading="lazy" referrerpolicy="same-origin"></iframe></div></div>`;
@@ -322,7 +351,7 @@
   const notRead = (x) => (x?.notRead ? `<p class="warn" dir="auto">${esc(t("notRead", { what: x.notRead }))}</p>` : "");
   const thumb = (map, s, role, cls = "") => {
     const p = shot(map, s, role);
-    return `<a class="thumb ${device} ${cls}" href="${esc(link(`/screens/${s.id}`, { role }))}">${p ? `<img loading="lazy" src="${esc(p.src)}" alt="">` : `<span class="noshot">${mono(s.path)}</span>`}<span class="cap"><b dir="auto">${esc(screenName(s))}</b><code>${esc(s.id)} · ${esc(s.path)}</code>${dots(s)}</span></a>`;
+    return `<a class="thumb ${device} ${cls}" href="${esc(link(`/screens/${s.id}`, { role }))}">${p ? `<img loading="lazy" src="${esc(p.src)}" alt="">${otherLang(p)}` : noShot(s)}<span class="cap"><b dir="auto">${esc(screenName(s))}</b><code>${esc(s.id)} · ${esc(s.path)}</code>${dots(s)}</span></a>`;
   };
 
   const pages = {};
@@ -409,7 +438,7 @@
     return `<div class="mapbar">
       <div class="chips scroll">${seg("role", [["", esc(t("allRoles"))], ...roles.map((r) => [r, `${dot(r)} ${esc(roleName(r))}`])], f.role, t("filterRole"))}</div>
       ${map.journeys.length ? `<div class="chips scroll">${chip("flow", "", esc(t("allFlows")), f.flow)}${map.journeys.map((j) => chip("flow", j.id, `${mono(j.id)} ${auto(cut(titleOf(j.title), 28))}`, f.flow)).join("")}</div>` : ""}
-      ${tasks ? `<div class="chips scroll">${chip("stage", "", esc(t("allStages")), f.stage)}${STAGES.map((s) => chip("stage", s, esc(t(`stage_${s}`)), f.stage)).join("")}${chip("sketch", f.sketch === "waiting" ? "" : "waiting", esc(t("hasSketchWaiting")), f.sketch === "waiting" ? "" : "x", "sk")}</div>` : ""}
+      ${os.some((o) => stageOf(tasks, o.n)) ? `<div class="chips scroll">${chip("stage", "", esc(t("allStages")), f.stage)}${MAP_STAGES.filter((s) => os.some((o) => stageOf(tasks, o.n) === s)).map((s) => chip("stage", s, esc(t(`stage_${s}`)), f.stage)).join("")}${chip("sketch", f.sketch === "waiting" ? "" : "waiting", esc(t("hasSketchWaiting")), f.sketch === "waiting" ? "" : "x", "sk")}</div>` : ""}
       <div class="chips scroll">${chip("module", "", esc(t("allModules")), f.module)}${modules.map((m) => chip("module", m, auto(named(map.modules[m]?.names, m)), f.module)).join("")}
       ${os.length ? `<span class="sep"></span>${chip("order", "", esc(t("allScreens")), f.order)}${chip("order", "none", esc(t("noSketch")), f.order)}${os.map((o) => chip("order", o.n, `#${o.n} ${auto(cut(orderTitle(o, tasks), 28))}`, f.order, "sk")).join("")}` : ""}</div>
       ${withSearch ? `<input class="search" type="search" data-search value="${esc(f.q)}" placeholder="${esc(t("searchScreens"))}" aria-label="${esc(t("searchScreens"))}">` : ""}
@@ -428,44 +457,90 @@
       };
   };
 
+  /** A sketch's own screens for its lane: those of its sketch.json, else, for an order drawn the older way, a frame per
+   *  screen it pictures or touches; each with its name in words, never its id. */
+  const sketchScreens = (o, nameOf) => {
+    const own = (o.sketch?.screens ?? []).filter((x) => x.id ?? x.screen);
+    const list = own.length ? own.map((x) => ({ sid: x.id ?? x.screen, title: x.title, replaces: x.replaces ?? null })) : [...new Set([...o.pictures.map((p) => p.screen), ...o.screensTouched])].map((sid) => ({ sid, title: null, replaces: sid }));
+    return list.map((x) => ({ ...x, title: x.title ? screenTitle(x.title, x.sid) : nameOf(x.replaces ?? x.sid) }));
+  };
+  /** The orders that have a lane: every one with a sketch, under the filters. One that touches no screen of the map (a
+   *  brand-new screen, tied to nothing yet) has its lane too, and says so. */
+  const lanesOfSketches = (os, { ids, order, stage, filtered, stageOf: at }) =>
+    os.filter((o) => (o.sketch?.screens?.length || o.pictures.length) && order !== "none" && (!order || String(o.n) === order) && (!stage || at(o.n) === stage) && (o.screensTouched.some((s) => ids.has(s)) || (!o.screensTouched.length && !filtered)));
+  /** A sketch's arrows: those its sketch.json writes, and, from the real screen to each of its screens that changes it
+   *  and that no written arrow reaches, one that says so. */
+  const sketchArrows = (o, pos, words) => {
+    const end = (id) => (pos[`#${o.n}:${id}`] ? `#${o.n}:${id}` : pos[id] ? id : null);
+    const out = [];
+    for (const x of o.sketch?.arrows ?? []) if (end(x.from) && end(x.to)) out.push({ from: end(x.from), to: end(x.to), label: (typeof x.label === "object" ? screenTitle(x.label, "") : x.label) || `#${o.n}`, kind: "sketch" });
+    for (const x of sketchScreens(o, (id) => id)) {
+      const to = `#${o.n}:${x.sid}`;
+      if (x.replaces && pos[x.replaces] && pos[to] && !out.some((y) => y.from === x.replaces && y.to === to)) out.push({ from: x.replaces, to, label: words, kind: "sketch" });
+    }
+    return out;
+  };
+
+  /** The map's bands: one per role, its screens in order, each followed by the sketches that change it; a sketch of a
+   *  new screen stands beside the screen an arrow says it is reached from, else beside its order's other screens; what
+   *  is tied to nothing has a band of its own, last. A released order's tile is the screen itself: it is drawn only
+   *  when asked for. */
+  const bandsOf = (lanes, orders, nameOf) => {
+    const home = new Map(lanes.flatMap((l) => l.screens.map((s) => [s.id, []])));
+    const loose = [];
+    for (const o of orders) {
+      let last = null;
+      for (const x of sketchScreens(o, nameOf)) {
+        const from = (o.sketch?.arrows ?? []).find((y) => y.to === x.sid && home.has(y.from))?.from;
+        const at = home.has(x.replaces) ? x.replaces : (from ?? last ?? (o.sketch?.screens?.length ? null : o.screensTouched.find((s) => home.has(s))) ?? null);
+        (at ? home.get(at) : loose).push({ o, ...x });
+        last = at ?? last;
+      }
+    }
+    const bands = lanes.filter((l) => l.screens.length).map((l) => ({ role: l.role, count: l.screens.length, tiles: l.screens.flatMap((s) => [{ s }, ...home.get(s.id)]) }));
+    return loose.length ? [...bands, { role: null, count: loose.length, tiles: loose }] : bands;
+  };
+
   // 4 the map
   let view = null;
   pages.map = async ({ q }) => {
-    const [map, orders, iss] = await Promise.all([load("map"), load("orders"), issues()]);
+    const [map, orders, iss, cov] = await Promise.all([load("map"), load("orders"), issues(), load("coverage")]);
     if (!map) return noMap();
     const tasks = iss?.tasks ?? null;
-    const os = (orders?.orders ?? []).filter((o) => o.screensTouched.length);
+    // every order that has drawn something, a brand-new screen's too: it is on the map the moment its folder is there
+    const os = (orders?.orders ?? []).filter((o) => o.screensTouched.length || o.sketch?.screens?.length || o.pictures.length);
     const f = filtersOf(q);
     const shown = shownScreens(map, os, tasks, f);
     return {
       title: t("map"),
       full: true,
       body: `${filterBar(map, os, tasks, f, false)}
+        <div class="mapbar count"><span>${cov ? esc(t("mapCount", { n: cov.pictures, of: cov.of, named: cov.named, screens: cov.screens })) : ""}${cov?.newest ? ` · ${esc(takenLine(cov.newest))}` : ""}</span><button type="button" class="chip ${q.get("live") === "1" ? "on" : ""}" data-live aria-pressed="${q.get("live") === "1"}">${esc(t("liveFrames"))}</button></div>
         <div class="canvas" id="canvas" tabindex="0" aria-label="${esc(t("map"))}"><div class="world" id="world"></div>${shown.length ? "" : empty("noScreenMatches")}</div>
-        <details class="legend" ${store.get("brain.legend", matchMedia("(min-width: 900px)").matches ? "open" : "closed") === "open" ? "open" : ""}><summary>${esc(t("legend"))}</summary>
+        <details class="legend" ${store.get("brain.legend", "closed") === "open" ? "open" : ""}><summary>${esc(t("legend"))}</summary>
           <p><i class="lg brain"></i> ${esc(t("lgMeant"))}</p><p><i class="lg code"></i> ${esc(t("lgCode"))}</p><p><i class="lg sketch"></i> ${esc(t("lgSketch"))}</p><p><span class="badge sk">${esc(t("newSketch"))}</span></p>
           <p>${map.roles.map((r) => `${dot(r)} ${esc(roleName(r))}`).join(" · ")}</p><p class="note">${esc(t("lgHow"))}</p><p class="note">${esc(t("lgLive"))}</p></details>
         <div class="zoom"><button type="button" class="btn" data-z="in" aria-label="${esc(t("zoomIn"))}">+</button><button type="button" class="btn" data-z="out" aria-label="${esc(t("zoomOut"))}">−</button><button type="button" class="btn" data-z="fit">${esc(t("fit"))}</button></div>
         <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>`,
       after: (el) => {
         wireFilters(el);
+        $("[data-live]", el).onclick = () => choose({ live: q.get("live") === "1" ? "" : "1" });
         $(".legend", el).ontoggle = (e) => store.set("brain.legend", e.target.open ? "open" : "closed");
-        drawMap(el, map, os, tasks, f, shown);
+        drawMap(el, map, os, tasks, f, shown, q.get("live") === "1");
       },
     };
   };
 
-  function drawMap(el, map, os, tasks, f, shown) {
+  function drawMap(el, map, os, tasks, f, shown, liveOn) {
     const canvas = $("#canvas", el);
     const world = $("#world", el);
     const desk = device === "desktop";
     const [FW, IH] = desk ? [288, 180] : [140, 303];
-    const FH = IH + 40;
-    const [GX, GY, PAD, HEAD] = [48, 36, 32, 48];
-    const per = desk ? 2 : 3;
-    const laneW = per * FW + (per - 1) * GX;
+    const CAP = desk ? 66 : 56;
+    const FH = IH + CAP;
+    const [GX, GY, PAD, HEAD] = desk ? [36, 44, 28, 64] : [18, 26, 14, 48];
     const ids = new Set(shown.map((s) => s.id));
-    // the lanes: one per role the routes use (or the role picked), then a lane per order with a sketch
+    // the bands: one per role the routes use (or the role picked), as wide as the window at a size that is read
     const lanes = (f.role ? [f.role] : map.roles).map((r) => ({ role: r, screens: [] }));
     for (const s of shown) {
       if (f.role) lanes[0].screens.push(s);
@@ -473,22 +548,22 @@
     }
     const order = (x, y) => (y.id === map.start) - (x.id === map.start) || x.module.localeCompare(y.module) || x.id.localeCompare(y.id);
     for (const l of lanes) l.screens.sort(order);
-    const used = lanes.filter((l) => l.screens.length);
-    // a sketch's lane: the sketch's own screens (its sketch.json), else, for an order drawn the older way, a frame per
-    // real screen it pictures
-    const skScreens = (o) => (o.sketch?.screens?.some((x) => x.id) ? o.sketch.screens.filter((x) => x.id).map((x) => ({ sid: x.id, title: x.title ?? x.id })) : o.screensTouched.filter((s) => ids.has(s)).map((s) => ({ sid: s, title: s })));
-    const sketchLanes = os.filter((o) => (!f.order || String(o.n) === f.order) && f.order !== "none" && o.screensTouched.some((s) => ids.has(s)) && skScreens(o).length);
+    const nameOf = (id) => named(map.screens.find((s) => s.id === id)?.names, "") || wordsOf(id);
+    const drawn = lanesOfSketches(os, { ids, order: f.order, stage: f.stage, filtered: Boolean(f.role || f.module || f.flow || f.sketch), stageOf: (n) => stageOf(tasks, n) }).filter((o) => f.order || f.stage || stageOf(tasks, o.n) !== "released");
+    const bands = bandsOf(lanes, drawn, nameOf);
+    const READ = desk ? 0.72 : 0.94;
+    const per = Math.max(2, Math.floor((canvas.clientWidth / READ - PAD * 2 + GX) / (FW + GX)));
+    const W = PAD * 2 + per * (FW + GX) - GX;
     const pos = {};
-    const place = (key, i, k, extra) => (pos[key] = { x: PAD + i * (laneW + GX) + (k % per) * (FW + GX), y: PAD + HEAD + Math.floor(k / per) * (FH + GY), ...extra });
-    used.forEach((l, i) => l.screens.forEach((s, k) => place(s.id, i, k, { s })));
-    sketchLanes.forEach((o, j) => skScreens(o).forEach((x, k) => place(`#${o.n}:${x.sid}`, used.length + j, k, { o, sid: x.sid, title: x.title })));
-    const nLanes = used.length + sketchLanes.length;
-    const W = PAD * 2 + Math.max(1, nLanes) * laneW + Math.max(0, nLanes - 1) * GX;
-    const rows = Math.max(1, ...used.map((l) => Math.ceil(l.screens.length / per)), ...sketchLanes.map((o) => Math.ceil(skScreens(o).length / per)));
-    const H = PAD * 2 + HEAD + rows * (FH + GY) - GY;
-    // right to left: the first lane on the right
+    let H = PAD;
+    for (const b of bands) {
+      b.y = H;
+      H += HEAD;
+      b.tiles.forEach((x, k) => (pos[x.s ? x.s.id : `#${x.o.n}:${x.sid}`] = { x: PAD + (k % per) * (FW + GX), y: H + Math.floor(k / per) * (FH + GY), ...x }));
+      H += Math.ceil(b.tiles.length / per) * (FH + GY);
+    }
+    // right to left: the first tile on the right
     const X = (x, w = FW) => (isRtl() ? W - x - w : x);
-    const laneX = (i) => X(PAD + i * (laneW + GX), laneW);
     // the arrows: the map's own between shown screens (a flow shows only its own, with its step numbers), and each
     // order's from the real screen to its sketch
     const flow = map.journeys.find((j) => j.id === f.flow);
@@ -497,12 +572,7 @@
       const steps = flow.steps.filter((x) => x.next);
       arrows = steps.filter((x) => pos[x.screen] && pos[x.next]).map((x) => ({ from: x.screen, to: x.next, label: `${x.n} · ${x.element}`, kind: "brain" }));
     }
-    // a sketch's arrows are the ones its sketch.json writes: an end that is the sketch's own screen is its frame
-    for (const o of sketchLanes)
-      for (const x of o.sketch?.arrows ?? []) {
-        const end = (id) => (pos[`#${o.n}:${id}`] ? `#${o.n}:${id}` : pos[id] ? id : null);
-        if (end(x.from) && end(x.to)) arrows.push({ from: end(x.from), to: end(x.to), label: x.label ?? `#${o.n}`, kind: "sketch" });
-      }
+    for (const o of drawn) arrows.push(...sketchArrows(o, pos, t("changesIt")));
     const curve = (x) => {
       const p = pos[x.from];
       const q = pos[x.to];
@@ -513,28 +583,33 @@
       const c = across ? `C${e[0] + s * 60},${e[1]} ${e[2] - s * 60},${e[3]}` : `C${e[0]},${e[1] + s * 60} ${e[2]},${e[3] - s * 60}`;
       return { d: `M${e[0]},${e[1]} ${c} ${e[2]},${e[3]}`, mx: (e[0] + e[2]) / 2, my: (e[1] + e[3]) / 2 };
     };
-    const marks = waiting(os, tasks);
+    const marks = os.filter((o) => stageOf(tasks, o.n) !== "released");
     const badges = (sid) =>
       marks
         .filter((o) => o.screensTouched.includes(sid))
-        .map((o) => `<button type="button" class="badge sk" data-sheet="${o.n}">${esc(o.version > 1 ? t("newSketchV", { n: o.version }) : t("newSketch"))}</button>`)
+        .map((o) => {
+          const st = stageOf(tasks, o.n);
+          const words = st === "ready" || !st ? (o.version > 1 ? t("newSketchV", { n: o.version }) : t("newSketch")) : t(`stage_${st}`);
+          return `<button type="button" class="badge sk" data-sheet="${o.n}" title="${esc(orderTitle(o, tasks))}">#${o.n} · ${esc(words)}</button>`;
+        })
         .join("");
+    world.classList.toggle("desk", desk);
     world.style.width = `${W}px`;
     world.style.height = `${H}px`;
     world.innerHTML = `<svg class="edges" width="${W}" height="${H}" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
       ${arrows.map((x) => { const c = curve(x); return `<g class="arrow" data-from="${esc(x.from)}" data-to="${esc(x.to)}"><path class="hit" d="${c.d}"/><path class="edge ${x.kind}" d="${c.d}" marker-end="url(#ah)"/><text x="${c.mx}" y="${c.my}" text-anchor="middle">${esc(cut(x.label, 40))}</text></g>`; }).join("")}</svg>
-      ${used.map((l, i) => `<div class="lane" style="left:${laneX(i)}px;width:${laneW}px;top:${PAD}px">${dot(l.role)} <b>${esc(roleName(l.role))}</b> <span class="note">${esc(count(l.screens.length, "screenOne", "screenMany"))}</span></div>`).join("")}
-      ${sketchLanes.map((o, j) => `<a class="lane sk" href="${esc(link(`/orders/${o.n}`))}" style="left:${laneX(used.length + j)}px;width:${laneW}px;top:${PAD}px"><b>#${o.n}</b> ${auto(cut(orderTitle(o, tasks), 30))} ${stageOf(tasks, o.n) ? label(stageOf(tasks, o.n)) : ""} <span class="note">${esc(count(o.version, "versionOne", "versionMany"))}</span></a>`).join("")}
+      ${bands.map((b) => `<div class="lane ${b.role ? "" : "sk"}" style="left:${PAD}px;width:${W - PAD * 2}px;top:${b.y}px">${b.role ? `${dot(b.role)} <b>${esc(roleName(b.role))}</b> <span class="note">${esc(count(b.count, "screenOne", "screenMany"))}</span>` : `<b>${esc(t("newScreens"))}</b> <span class="note">${esc(t("notTied"))}</span>`}</div>`).join("")}
       ${Object.entries(pos)
         .map(([key, p]) => {
           const style = `left:${X(p.x)}px;top:${p.y}px;width:${FW}px`;
           if (p.o) {
             const pic = orderPic(p.o, p.sid, "after", desk ? 1280 : 390);
-            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" style="${style}">${pic ? `<img loading="lazy" src="${esc(pic)}" style="height:${IH}px" alt="">` : `<span class="noshot" style="height:${IH}px">#${p.o.n}</span>`}<span class="cap"><b dir="auto">${esc(p.title ?? p.sid)}</b> <code>#${p.o.n} · ${esc(p.sid)}</code></span></a>`;
+            const st = stageOf(tasks, p.o.n);
+            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" title="${esc(orderTitle(p.o, tasks))}" style="${style}"><span class="pic" style="height:${IH}px">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : `<span class="noshot"><span><b>${esc(t("noPicture"))}</b><span>${esc(t("whySketch"))}</span></span></span>`}</span><span class="badges"><span class="badge sk">${esc(t("sketchOf", { n: p.o.n }))} · ${esc(st ? t(`stage_${st}`) : t("stageUnknown"))}</span></span><span class="cap"><b dir="auto">${esc(p.title)}</b><span class="sub" dir="auto">${esc(cut(orderTitle(p.o, tasks), 60))}</span></span></a>`;
           }
           const pic = shot(map, p.s, f.role || p.s.roles[0], desk ? 1280 : 390);
           const marked = marks.some((o) => o.screensTouched.includes(p.s.id));
-          return `<div class="frame ${p.s.id === map.start ? "start" : ""} ${marked ? "marked" : ""}" data-id="${esc(p.s.id)}" data-path="${esc(pathOf(p.s))}" style="${style}"><a class="pic" href="${esc(link(`/screens/${p.s.id}`, { role: f.role }))}" style="height:${IH}px">${pic ? `<img loading="lazy" src="${esc(pic.src)}" alt="">` : `<span class="noshot">${mono(p.s.path)}</span>`}</a><span class="badges">${badges(p.s.id)}</span>${dots(p.s)}<a class="cap" href="${esc(link(`/screens/${p.s.id}`, { role: f.role }))}"><b dir="auto">${esc(screenName(p.s))}</b> <code>${esc(p.s.id)} · ${esc(p.s.path)}</code></a></div>`;
+          return `<div class="frame ${p.s.id === map.start ? "start" : ""} ${marked ? "marked" : ""}" data-id="${esc(p.s.id)}" data-path="${esc(pathOf(p.s))}" style="${style}"><a class="pic" href="${esc(link(`/screens/${p.s.id}`, { role: f.role }))}" style="height:${IH}px">${pic ? `<img loading="lazy" src="${esc(pic.src)}" alt="">` : noShot(p.s)}</a><span class="badges">${otherLang(pic)}${badges(p.s.id)}</span>${dots(p.s)}<a class="cap" href="${esc(link(`/screens/${p.s.id}`, { role: f.role }))}"><b dir="auto">${esc(screenName(p.s))}</b><code>${esc(p.s.path)}</code></a></div>`;
         })
         .join("")}`;
     const keepView = view && view.key === `${device}|${lang}|${location.search}` ? view : null;
@@ -553,6 +628,13 @@
       apply();
       live();
     };
+    const opening = () => {
+      view.k = Math.min(1.2, canvas.clientWidth / W);
+      view.x = (canvas.clientWidth - W * view.k) / 2;
+      view.y = 0;
+      apply();
+      live();
+    };
     const zoom = (by, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) => {
       const k = Math.max(0.12, Math.min(2.5, view.k * by));
       view.x = cx - (cx - view.x) * (k / view.k);
@@ -564,6 +646,7 @@
     let settle = 0;
     const live = () => {
       clearTimeout(settle);
+      if (!liveOn) return;
       settle = setTimeout(() => {
         const [cx, cy] = [(canvas.clientWidth / 2 - view.x) / view.k, (canvas.clientHeight / 2 - view.y) / view.k];
         const near =
@@ -594,12 +677,19 @@
     if (keepView) {
       apply();
       live();
-    } else fit();
+    } else opening();
     addEventListener("resize", sizeCanvas, { once: true });
     canvas.onwheel = (e) => {
       e.preventDefault();
       const r = canvas.getBoundingClientRect();
-      zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+      if (e.ctrlKey || e.metaKey) zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+      else {
+        // never past the world's own ends, so the map is not lost in the empty
+        const by = e.deltaMode ? 32 : 1;
+        view.y = Math.min(40, Math.max(Math.min(0, canvas.clientHeight - H * view.k) - 40, view.y - e.deltaY * by));
+        view.x -= e.shiftKey ? 0 : e.deltaX * by;
+        apply();
+      }
       live();
     };
     const pts = new Map();
@@ -752,6 +842,7 @@
     const comps = map.components.list.filter((c) => c.files.includes(s.file));
     const touching = (tasks ?? []).filter((x) => proposed.some((o) => o.n === x.n));
     const p = shot(map, s, role);
+    const statePics = map.shots.filter((x) => x.screen === s.id && x.state && x.role === role && x.width === width() && x.lang === (p?.lang ?? lang));
     const strip = (list) => (list.length ? `<div class="strip">${list.map((x) => thumb(map, x, role)).join("")}</div>` : "");
     const tabs = {
       details: `<dl class="facts"><dt>${esc(t("path"))}</dt><dd>${mono(s.path)}${s.query.length ? ` <span class="note">?${esc(s.query.join(" · "))}</span>` : ""}</dd>
@@ -788,10 +879,10 @@
       const x = v.find((y) => `a${y.sha.slice(0, 7)}` === layer);
       stage = x ? `<div class="panel"><p dir="auto">${esc(x.subject)}</p><p class="note">${esc(x.date)} · ${SITE.repo ? ext(gh(`commit/${x.sha}`), esc(t("theCommit"))) : mono(x.sha)}</p><p class="note">${esc(t("noArchivePicture"))}</p></div>` : "";
     } else if (layer === "live") {
-      stage = version?.release ? (p ? `<img class="pic ${device}" src="${esc(p.src)}" alt="">` : empty("noPicture")) : empty("noReleaseYet");
+      stage = version?.release ? (p ? `<img class="pic ${device}" src="${esc(p.src)}" alt=""><p class="note">${esc(takenLine(p))}</p>` : noShot(s, "big")) : empty("noReleaseYet");
     } else {
       stage = `${seg("look", [["picture", esc(t("picture"))], ["live", esc(t("live"))]], look)}${s.roles.length > 1 ? seg("role", s.roles.map((r) => [r, `${dot(r)} ${esc(roleName(r))}`]), role) : ""}
-        ${look === "live" ? `${frame(pathOf(s))}<p class="note">${esc(t("liveAsYou"))}</p>` : p ? `<div class="shotwrap ${device}"><img src="${esc(p.src)}" alt="${esc(screenName(s))}"></div>${p.own ? "" : `<p class="note">${esc(t("notOwnPicture", { role: roleName(role) }))}</p>`}` : `<div class="noshot big">${mono(s.path)}</div>`}`;
+        ${look === "live" ? `${frame(pathOf(s))}<p class="note">${esc(t("liveAsYou"))}</p>` : p ? `<div class="shotwrap ${device}"><img src="${esc(p.src)}" alt="${esc(screenName(s))}"></div><p class="note">${otherLang(p)} ${esc(takenLine(p))}${p.taken && v[0] && v[0].date > p.taken.slice(0, 10) ? ` · ${esc(t("changedSince"))}` : ""}</p>${statePics.map((x) => `<figure><figcaption dir="auto">${esc(named(s.states.find((y) => y.id === x.state)) || wordsOf(x.state))}</figcaption><img class="pic ${device}" loading="lazy" src="${esc(`${BASE}/files/shots/${x.file.split("/").pop()}`)}" alt=""></figure>`).join("")}${p.own ? "" : `<p class="note">${esc(t("notOwnPicture", { role: roleName(role) }))}</p>`}` : noShot(s, "big")}`;
     }
     return {
       title: screenName(s),
