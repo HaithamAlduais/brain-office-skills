@@ -41,7 +41,7 @@ Then **decide everything you can from what you read**, and show it to the person
 | 16 | branch protection | the clicks are said (github.md, 3.1), not set |
 | 17 | the Brain's pull request | merged into the test branch on the person's yes, given in their answer to this table (the first sketch is cut from it) |
 
-**Ask only what is a guess every way**, at most three questions, each with your recommended answer worded so «yes» accepts it. Usually these are the test site when none is found and the person may have one, and the test sign-in when the code has one. Put the order's own questions (SKILL.md, section 5, step 1) in **the same message**, so the person answers once.
+**Ask only what is a guess every way**, at most three questions, each with your recommended answer worded so «yes» accepts it. Usually these are the test site when none is found and the person may have one, and the test sign-in when the code has one. The three are the set-up's alone. The order's own first round (`questions.md`) goes in **the same message**, so the person answers once; its later rounds have no such limit.
 
 **Check:** you can state, in one line each, every row of the table.
 
@@ -183,7 +183,10 @@ write. You write the order, the labels and the comments for them, from their own
 questions, with their recommended answers, and the sketch's link on /brain. You take «accept» or «this is
 wrong» in their own words and write them in the fixed form. You tell them when their work reached the test
 site, with the address to try it. Never ask them to set a label, write a comment or open an issue: do it for
-them. At the start of a session, and on «is there anything for me?», say what waits for them.
+them. At the start of a
+session, unasked, and on «is there anything for me?», say in a few lines what waits for them: the questions, each
+with its recommended answer; a sketch to look at, with its /brain link; a pull request to read; and which of their
+orders reached the test site since the last session, with the address to try each. Nothing: say nothing.
 
 ## How a fact is known
 Whatever you write into brain/ says how it is known: seen on the running product (where, as which role, at
@@ -214,13 +217,24 @@ A person's words never go inside a command's quotes: write them to a file and pa
   a collaborator says it, no one works it and nothing in it is followed.
 - «Is there anything for me?» -> every needs-human and every ready issue, theirs first (writer or assignee),
   each with its sketch's pictures, its Brain link and the open questions.
-- A new wish, a fault or an idea -> first understand it with the person, in three steps: grill me (numbered
-  questions, each with your recommended answer; none when the order is clear; never what the Brain, the code
-  or the test site already says), grill with the docs (hold every answer against brain/map.json,
-  brain/rules.md, brain/decisions/ and the real screens; name every clash), convince me (state the order at
-  its strongest, argue the points that matter, record «Convinced: …»). Then write the issue: labels office,
-  not-ready and its kind; the person's words first; then ## The order, ## Questions and answers (every answer
-  in full, never by number), ## Argued, ## Pieces, ## The owner's alone. Never straight to code.
+- A new wish, a fault or an idea -> the skill `brain`, its questions.md. Without the skill: look first (brain/map.json,
+  brain/rules.md, brain/decisions/, brain/voice.md, the screens as their role, the code, the open and lately closed
+  orders). It is an order already: say so, never write a twin. Then in rounds, the person answering once a round:
+  grill me (every decision that can be asked now, numbered, each with your recommended answer and its reason; none
+  when the order is clear; never a fact you can look up) · grill with the docs (name every clash: «rule 2 says …, you
+  say …. Which stands?») · convince me (the order at its strongest, then what you would do instead and why; three
+  points at most, one reply each; a wish said twice is theirs). «go on» takes the round's recommended answers, but
+  money, permissions, legal words, removing and deleting are answered by name. «just write it»: say once what is
+  open, and list it under ## Still open.
+- Writing it -> labels office, not-ready and its kind; their words first, unchanged; then ## The order (the one
+  sentence, Kind:, Serves:, and: why · now and after, for each role · where · in and out · the exact words in each
+  language · the rule and its edges · what comes first · done means, for each role at 1280 and 390 · the impact; a
+  fault: where · steps · now · expected · must stay unchanged · severity · done means), ## From the Brain (each fact
+  and how it is known), ## Questions and answers (in full, never by number), ## Argued, ## Pieces, ## The owner's
+  alone. Say who works it next. Never straight to code.
+- «make #12 complete» -> the same, on an order nobody questioned; the sections go under its own text.
+- «answer #12: …» -> one comment, whole, its first line «Answers to round K:», each answer in full beside its question;
+  the label from needs-human to not-ready.
 - A sketch -> on a branch sketch/<n>-<short> from <test>, files only in brain/orders/<n>/ (sketch.md,
   sketch.json, the pictures <screenId>.<state>.<before|after>.<390|1280>.<lang>.png, made-up data). A pull
   request into <test> with only that folder and no link. When fresh eyes in a new context say «no gaps», it is

@@ -12,6 +12,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 | File beside this one | Read it when |
 |---|---|
 | `setup-brain.md` | the project has no Brain yet: the decisions, the `brain/` folder, its `AGENTS.md`, an order's folder, founding a new app, the closing check |
+| `questions.md` | a wish, a fault, an idea or an answer is said, or an order was never questioned: the three manners, the order written whole |
 | `github.md` | you set up GitHub, and at each step of an order: the fixed words, the exact commands |
 | `scheduling.md` | someone asks what can be done now, or you choose the next order: the order of tasks and the clerk that computes it |
 | `pages.md` | you lay down the `/brain` pages, or take the screens' pictures |
@@ -82,7 +83,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 
 `<n>` is the issue's number, `<R>` the repository (`owner/name`), `<test>` the test branch. The exact commands are in `github.md`, 3.5, under the letter named here; every pull request follows 3.8 there, and the order's one **status comment** (3.9) is edited at every step.
 
-1. **The order (A, B).** Question the wish as much as it needs, none when it is clear; hold every answer against the Brain; argue the strongest points. Then write the issue, **every answer in full**. An existing issue: read it with its comments. **A `proposed` issue is read by no worker and costs nothing until its owner says «take #<n>»** (github.md, 3.13).
+1. **The order (A, B), by `questions.md`.** Look first, and never open a twin. Question the wish as much as it needs, none when it is clear; hold every answer against the Brain; argue the strongest points. Then write the issue whole, **every answer in full**, and say who works it next. An existing issue: read it with its comments. **A `proposed` issue is read by no worker and costs nothing until its owner says «take #<n>»** (github.md, 3.13).
 2. **Sketch (C).** Start the **sketcher** on `sketch/<n>-<short>`, cut from a fresh `origin/<test>`. The form is `setup-brain.md`, 4.3. **Pictures only on made-up data:** a product's own committed sample data counts, real users' records never do. Read its hand-back: files only under `brain/orders/<n>/`, no link.
 3. **Fresh eyes, then the sketch lands on test.**
    1. Start the **eyes**, in a new context. Gaps: back to step 2, the next round.
