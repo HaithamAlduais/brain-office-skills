@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { command, compare, failingNames, guess, judge, lineFor, main, parse, settings } from "../skills/brain/checks/run.mjs";
+import { command, compare, failingNames, grew, guess, judge, lineFor, main, onlyAdds, parse, settings } from "../skills/brain/checks/run.mjs";
 import { main as post, read, statusesFor } from "../skills/brain/checks/post.mjs";
 import { judge as oneChange, main as oneChangeMain, screensOf } from "../skills/brain/checks/one-change.mjs";
 
@@ -74,8 +74,31 @@ test("run: the commands are the test branch's: a change that loosens its own che
   const r = await run(p.repo, "unit");
   assert.equal(r.code, 1);
   assert.equal(r.of["office/unit"].state, "failed");
-  assert.deepEqual(r.result.touches, { definitions: ["brain/checks.json"], tests: ["tests/loan.test.js (changed)"] });
+  assert.deepEqual(r.result.touches, { definitions: ["brain/checks.json"], adds: [], tests: ["tests/loan.test.js (changed)"] });
   assert.match(r.said, /a person decides: brain\/checks\.json/);
+});
+
+test("run: a change that only adds a check is told from one that loosens one", async (t) => {
+  assert.ok(grew("eslint", "eslint") && grew("eslint", "eslint && npm test"));
+  for (const bad of ["eslint || true", "eslint && npm test || true", "eslint && npm test; true", "eslint --quiet", "npm test && eslint", "eslint && a &", undefined]) assert.ok(!grew("eslint", bad), String(bad));
+  const pkg = (scripts, more = {}) => JSON.stringify({ name: "library", scripts, ...more });
+  const none = 'echo "Error: no test specified" && exit 1';
+  assert.ok(onlyAdds("package.json", pkg({ check: "eslint", test: none }), pkg({ check: "eslint && npm test", test: "node --test" })));
+  assert.ok(!onlyAdds("package.json", pkg({ check: "eslint" }), pkg({ test: "node --test" })), "a check is gone");
+  assert.ok(!onlyAdds("package.json", pkg({ check: "eslint" }), pkg({ check: "eslint", precheck: "node fix.mjs" })), "something runs before it");
+  assert.ok(!onlyAdds("package.json", pkg({ check: "eslint" }), pkg({ check: "eslint" }, { eslintConfig: { rules: {} } })), "a tool is set another way");
+  assert.ok(onlyAdds("brain/checks.json", '{"minutes":30,"checks":{"lint":"a"}}', '{"minutes":30,"checks":{"lint":"a","unit":"b"}}'));
+  assert.ok(!onlyAdds("brain/checks.json", '{"minutes":30,"checks":{"lint":"a"}}', '{"minutes":1,"checks":{"lint":"a"}}'));
+  assert.ok(!onlyAdds("brain/checks.json", null, '{"checks":{"unit":"b"}}', { lint: "npm run lint" }), "a first file that leaves a check out");
+  assert.ok(!onlyAdds("eslint.config.mjs", "a\n", "a\nb\n"), "an added line of a setting can loosen it");
+
+  const p = product(t,
+    { "package.json": pkg({ lint: "node -e 0", test: none }), "tests/a.test.js": "a\n", "tests/b.test.js": "b\n" },
+    { "package.json": pkg({ lint: "node -e 0", test: "node -e 0" }), "tests/a.test.js": "a\nb\n", "tests/b.test.js": "b\ntest.only(1)\n", "tests/new.test.js": "1\n" });
+  const r = await run(p.repo, "lint");
+  assert.deepEqual(r.result.touches, { definitions: [], adds: ["package.json"], tests: ["tests/a.test.js (only added to)", "tests/b.test.js (changed: it skips or narrows)"] });
+  assert.match(r.said, /adds a check and loosens none/);
+  assert.ok(!/a person decides/.test(r.said));
 });
 
 test("run --baseline: a failure is «not ours» only when the same names fail on the base; a new one is ours", async (t) => {
@@ -181,7 +204,7 @@ test("the programs run when the skill's folder is a link, as an installer makes 
   } catch {
     return t.skip("this machine makes no link");
   }
-  for (const name of ["scan", "clean", "run", "post", "one-change"]) {
+  for (const name of ["scan", "clean", "run", "post", "one-change", "voice", "film"]) {
     const r = spawnSync(process.execPath, [join(link, `${name}.mjs`), "--what"], { encoding: "utf8" });
     assert.equal(r.status, 2, `${name}: ${r.stdout}${r.stderr}`);
   }
