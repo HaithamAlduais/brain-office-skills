@@ -1,0 +1,11 @@
+# Copied to .github/CODEOWNERS on the test branch. A change to one of these decides how every later change is judged,
+# so the owner reads it. Put the owner's login in place of OWNER; that login needs write access to the repository.
+# GitHub asks the owner for a review by itself. It stops a merge only where a ruleset requires a code owner's review,
+# and the office's does not: the office's own rule (the skill's gates.md, section 3) is what holds, on every plan.
+/.github/            @OWNER
+/AGENTS.md           @OWNER
+/CLAUDE.md           @OWNER
+/brain/AGENTS.md     @OWNER
+/brain/office.json   @OWNER
+/brain/checks.json   @OWNER
+/brain/decisions/    @OWNER
