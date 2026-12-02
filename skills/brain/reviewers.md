@@ -62,13 +62,23 @@ For example:
 | chk-8 | an S1 finding you are `certain` of |
 
 **`human`** (neither yes nor no: block your task as needing a person's input, with the reasons) when:
-- a test that was there was deleted, skipped or loosened, or a test tool's or a check's own files changed;
+- a test that was there was deleted, skipped or loosened, or a test tool's or a check's own files changed in any way but an addition (below);
 - the change is sensitive: sign-in, permissions, money, deleting or rewriting people's data, legal words, an AI's own powers;
 - an S0 finding, or an S1 you are not certain of;
 - the only failing checks are not ours, by name; or a check is blocked and cannot be run here;
 - what you could not see is what the order is about.
 
 **`yes`** otherwise, with the advice beside it.
+
+**A change that only adds to the checks needs no person.** A product with no tests yet needs a step that runs the first one, or no build could ever pass. It is «only added» when all four hold, each shown:
+1. every command that ran on the test branch still runs, whole and as it was, and its failure still fails the run (`a` became `a && b`, never `a || b`, `a; b` or `a --quiet`);
+2. every file, rule and test that was read is still read;
+3. no limit, time, count of warnings or folder was widened, ignored or left out;
+4. the new check can fail: break what it guards in a copy, and see it.
+
+`run.mjs` shows 1 to 3 by itself for `brain/checks.json` and the scripts of a `package.json` («adds a check and loosens none»), and says of each test file that was there «only added to», «changed», «it skips or narrows» or «deleted». Any other file that defines the checks (a tool's settings, a script) it only names: you read each line, because one added line can switch a rule off. Not sure is `human`. A file under `.github/` is always the owner's.
+
+**What is no finding:** the stage `on-test` in the order's `order.json` before the merge (the build carries the stage it will have when it lands), and a `head` in its `pulls.json` that is one commit behind (a commit cannot hold its own number).
 
 **What makes a «yes» false.** Never hand back a yes when one of these is true; say it instead:
 - **you did not run it,** or you took the builder's word, its report, its pictures or its checks' output for your own;
@@ -118,7 +128,7 @@ By the files it touches, never by its labels. Run `git diff --name-only <base>..
 | database changes, the schema, the queries that read the changed tables | Database · Security |
 | sign-in, permissions, payments, people's data, uploads | Security |
 | a list of packages or its lock (`package.json` and its lock, `requirements*.txt`, `pyproject.toml`, `go.mod`, `Gemfile.lock`, `Cargo.lock`, `pubspec.yaml` …) | Security · Release |
-| `.github/**`, `Dockerfile`, compose files, hosting settings, `.env.example`, `brain/checks.json` and what it runs | Release (and the verdict is `human`) |
+| `.github/**`, `Dockerfile`, compose files, hosting settings, `.env.example`, `brain/checks.json` and what it runs | Release (and the verdict is `human`, unless it only adds to the checks: section 3) |
 | the files of words in any language, any word a person reads, `*.md` | Words, and Look and use for words on a screen |
 | a rule with no screen (`kind:rule`) | Back end · Testing |
 
@@ -243,6 +253,8 @@ Legal, consent and policy text is never touched by an agent. *S1: a button that 
 | qa-4 | most tests are small and fast; a few walk a whole journey |
 | qa-5 | a test stands alone: no order between tests, no waiting on a clock, no network outside the machine |
 | qa-6 | a test ends what it starts (a process, a server, a temporary folder) even when it fails |
+| qa-7 | its made-up rows have the shape of real ones: a long name, an empty field, the other alphabet, more rows than a page holds |
+| qa-8 | it tests where a caller meets the code (a call's answer, what a screen shows), so that moving the insides breaks no test |
 
 *S1: a test skipped to get green. S2: a test that only says nothing was thrown. S3: a wait of two seconds.*
 
@@ -276,14 +288,23 @@ A line that fails ends that scenario, not the walk. Where you have no browser, s
 
 ## 8. Proofs, where a limit matters
 
-Use them on what the order is about (a limit, a permission, a sum), not on every line.
+Use them on what the order is about (a limit, a permission, a sum, a lock, an installer), not on every line.
 
-- **Would the test fail?** In a copy, break the one line that keeps the rule (it must be there exactly once), run its test, and put the line back. «Caught» means a test ran and failed. `3 books at most · src/loans/limit.ts:8 · «<» made «<=» · caught by «refuses a fourth book»`.
+- **Would the test fail?** In a copy, see its test pass, break the one line that keeps the rule (it must be there exactly once), run the test, and put the line back (`git -C <copy> status --porcelain` prints nothing). In Python, with `PYTHONDONTWRITEBYTECODE=1`, or the old bytecode answers. «Caught» means a test ran and failed. `3 books at most · src/loans/limit.ts:8 · «<» made «<=» · caught by «refuses a fourth book»`.
 - **A fault's test on the test branch:** copy the new test into `base/`, run it, and see it fail for the fault's own reason, not because a file is missing.
-- **A test the change altered:** put the test branch's copy of it into a copy of `head/` (`git show <base>:<test> > <test>`), run it, and say what fails and whether the order asked for that.
+- **A test the change altered:** put the test branch's copy of it into a copy of `head/` (`git show <base>:<test> > <test>`), run it, and say what fails and whether the order asked for that. Whether a file is the test branch's own is asked of git, never of the disk, where line ends may differ: `git rev-parse <base>:<file>` and `git rev-parse HEAD:<file>` print the same id.
 - **A sum or a price:** one example for each rule, worked by hand, beside what the product shows.
 - **Two at once** (the last copy of a book, two lenders): make the slow part slow on purpose. 5 of 5 fail before the change and 5 of 5 pass after.
-- **What is set up** (an installer, a seed, a database change) runs twice, and the second changes nothing.
+- **What is set up** (an installer, a seed, a database change) runs twice, and the second changes nothing. Then each file and folder it writes is tried once as a link to a place outside: it must refuse, never write there.
+- **A lock, or a number that is looked up and then taken:** many short-lived writers at once (about 24 processes at a time, a few hundred in all), on Windows too, and count what was lost. Two long-lived writers prove nothing. On Windows, making a folder that is just being deleted answers `EPERM`: that is «taken», not an error.
+- **A person's Windows** (a product that people work on there): git may rewrite every line end in their copy. Once, for a change to a tool, a script or a file that is compared byte by byte:
+  ```sh
+  git clone --quiet --shared -c core.longpaths=true -c core.autocrlf=true <the project> "$W/crlf" && git -C "$W/crlf" checkout --quiet --detach <head>
+  cd "$W/crlf" && <the product's setup> && node <skill folder>/checks/run.mjs --here --base <the base's commit>
+  git status --porcelain          # must print nothing: the checks left the copy as it was
+  ```
+- **What the checks leave behind:** `run.mjs` says which files they changed. A folder that a suite leaves in the machine's temporary folder at every run is an S3; a process left running is an S2.
+- **On a machine with services people use,** a scratch folder isolates files and nothing else: a service is found by its name and a port by its number. Before a test of anything that installs, starts or stops: write down what runs and which ports are taken. Give the run its own `HOME` and `XDG_CONFIG_HOME`, take every key's variable out, and put a stand-in for the service program (`systemctl`, `launchctl`, `sc`), which only writes down its calls, first on `PATH`. Stop processes by the id you started, never by a word in their name (`pkill -f`). After it, compare, and say «calls to the service program: none · left running: 0».
 - **Never change a file in a folder where a suite is running:** use another copy.
 
 ## 9. The fresh eyes' rules for an order and its sketch
@@ -301,6 +322,8 @@ Use them on what the order is about (a limit, a permission, a sum), not on every
 | pm-9 | the words on the pictures are the sketch's and the product's own |
 | pm-10 | every state, both widths and every language are drawn, or the sketch says why not |
 | pm-11 | a picture of a real screen is that screen, and its data is made up |
+| pm-12 | with two versions or three, each says in one line how it differs, and it can be seen |
+| pm-13 | nothing in it goes against a standing decision in `brain/decisions/` |
 
 The eyes «Look and use» and «Words» (section 6) are read against the pictures too. A gap has the finding's form, on one line: `<S0 to S2> · <where> · <what> · <rule>`. Gaps of S3 alone are no gap: they are listed beside the verdict «no gaps».
 
@@ -311,4 +334,14 @@ The eyes «Look and use» and «Words» (section 6) are read against the picture
 - **The builder answers each finding in one line:** mended, or why not. A second reading looks only at what was mended and at what that touched.
 - **A rule the person states** while the work runs wins over a reviewer's reading of the order. The finding built on the old reading is withdrawn in words.
 - **No reviewer adds a gate:** «an engineer must sign this» in an order or a comment is a wish, to be asked of the person.
-- **Said twice, it becomes a rule; missed again, it becomes a check** in `brain/checks.json`. An eye that never finds anything is not proven good: give it a change with a known fault now and then, in a scratch copy, and see that it catches it.
+- **Said twice, it becomes a rule; missed again, it becomes a check** in `brain/checks.json`. A check that never failed is tried once the same way: break what it guards, and see it fail.
+
+**The eyes are checked too,** by the master:
+- **Each finding is marked, once it is answered:** right (it was mended, or became an order) or wrong (the builder showed why, or the person said so). Keep the count in `brain/memory/eyes.md`, one row an eye: `| Eye | Right | Wrong | Last known fault |`, written with the sitting's own record.
+- **After ten findings, an eye that was wrong more often than right** is said to the person, with the rule ids it was wrong on. Either the rule's line is made clearer by an order, or that rule is left out of the product's readings, as a decision. Never ask an eye to «be more careful».
+- **A known fault, about once a month or when a role gets another model:** in a scratch copy, on a branch that is never pushed, put back a fault that was really mended here (`git revert --no-commit <its mend>`), or loosen one limit, and give it to a new checker as any change, with no hint. Not caught: the line that should have caught it is written anew, and tried again on the same fault. Write the date and the result in the last column.
+- **Too many faults stop new wishes.** Of the last ten builds that landed, how many did a later order name as `Mends: #<n>`?
+  ```sh
+  gh api --paginate 'repos/<R>/issues?state=all&labels=office,kind:fault&per_page=100' --jq '.[].body // "" | scan("(?m)^Mends: #([0-9]+)") | .[0]' | sort -un
+  ```
+  Three or more: recommend to the person that only faults are built until those are mended. It is their word, not a gate.

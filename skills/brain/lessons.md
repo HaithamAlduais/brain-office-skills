@@ -38,6 +38,14 @@ The master (SKILL.md) names each one again at the step where it bites.
 ## More, each learned the hard way
 
 - **Code never goes live, or onto a shared test site, before its database change. Two builders working in parallel never give two database changes the same version.** Reason: a merge whose change had not reached the shared test database broke the main screens of every role on it, and two changes made apart with one version number collide on the second push.
+- **A check that only adds needs no person; one that loosens always does.** Reason: in a product with no tests, the first build must add the step that runs them, and a rule that sends every change of the checks to a person lets no first build pass.
+- **What the checker passed and only advised becomes an order at once,** with a test that fails today. Reason: advice left in a comment is read by nobody once the change has landed.
+- **A mend made from advice goes through every check again before the push.** Reason: it is written last and looks harmless, so it is the one change nobody ran.
+- **A test that fails once in a big run is run alone, twenty times, on the test branch,** before anyone calls it «flaky» or a fault. Reason: both words are guesses until then, and each sends the work a wrong way.
+- **A scratch copy is set to the branch, never pulled into:** `git fetch origin <branch> && git checkout --detach FETCH_HEAD`, in a copy that holds no work of anyone's. Reason: a pull merges what an earlier round left there, and the next round is built on a commit nobody has.
+- **A promise with a clock** («if I hear nothing by noon, I merge») **is not made.** Do the safe thing now, and say what waits. Reason: a session has no clock of its own, and it may be gone by noon.
+- **Watch two things while an order runs:** the work, and what the way of working learns from it. The second is one line in `brain/memory/`, the same day. Reason: a stop that nobody wrote down is met again in the next order.
+- **A scratch folder isolates files, not services.** Reason: a test in a folder of its own stopped the machine's real service, because a service is found by its name.
 - **The builder never checks its own work,** even «just once, quickly». Reason: it reads the work as it meant it; the faults it cannot see are exactly the ones it made.
 - **A reward or a price is traced with numbers by hand before it merges:** one worked example per rule, the figures written into the order. Reason: a formula that reads right can still pay the wrong person or the wrong share, and money once paid is hard to take back.
 - **An outside service's price is measured once for real before anyone is charged by it:** one real call, its real bill read back. Reason: a list price, a free tier and a cached rate each differ from what is billed.
@@ -58,3 +66,16 @@ The master (SKILL.md) names each one again at the step where it bites.
 - **Before a release: one combined build and a dry run of the database changes.** Reason: changes that pass apart can fail together.
 - **Every sitting ends by writing the state for whoever comes next.** Reason: a later session finished two half-done changes only because another had written where they stood.
 - **«Work now» writes nothing into the product to start;** role notes for a product are optional and go in as a pull request the person reads. Reason: a manual setup wrote role texts and a guide into the product, which the person had not asked for.
+
+## What others measured, when a person asks «why so strict?»
+
+Each was read in December 2026 at the address beside it (of a paper, its abstract). Say the source with the number, and no number without one.
+
+| Measured | What it is for here | Source |
+|---|---|---|
+| Of the AI code review tools in one benchmark of 17 tools and over 200,000 pull requests, the listed ones were right in 27 to 62 % of what they said, and found 37 to 69 % of what there was to find | checks block, opinions advise; a «nothing found» is no proof | Martian's benchmark, as told by a seller of such a tool: <https://www.codeant.ai/blogs/ai-code-review-benchmark-results-from-200-000-real-pull-requests> |
+| Groups of agents with no central point that checks carry errors on more than those that have one | one master, workers apart, a checker between | «Towards a Science of Scaling Agent Systems»: <https://arxiv.org/abs/2512.08296> |
+| A look at an app that follows fixed journeys agreed with a reference audit over ten times more than a free one by a browser agent | the walk's form is fixed: each line, role, width, language and state | «Flow-A11y»: <https://arxiv.org/abs/2607.03100> |
+| Context files in a repository did not generally raise an agent's success, and raised its cost by over 20 % | `brain/AGENTS.md` and `brain/memory/` hold only what the code cannot say | «Evaluating AGENTS.md»: <https://arxiv.org/abs/2602.11988> |
+
+They are other people's tasks and models. What this product's own orders show (how many came back, what the eyes got right) is worth more, as soon as there are ten.
