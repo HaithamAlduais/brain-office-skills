@@ -76,7 +76,7 @@ test("time spent in each stage, from the label history", () => {
   assert.deepEqual(spent, { "not-ready": 2 * 86400000, ready: 6 * 86400000 + 3600000 });
 });
 
-test("sent back: not-ready put on while ready or accepted was on, and each trusted verdict no", () => {
+test("sent back: not-ready put on after ready or accepted, whichever label went first, and each trusted verdict no", () => {
   const backs = sendBacks(
     [
       { type: "labeled", label: "not-ready", at: "2026-11-20T08:00:00Z" },
@@ -88,7 +88,10 @@ test("sent back: not-ready put on while ready or accepted was on, and each trust
     ],
     [{ name: "verdict", args: "no round=1", at: "2026-11-24T08:00:00Z" }, { name: "verdict", args: "yes round=2", at: "2026-11-25T08:00:00Z" }],
   );
-  assert.deepEqual(backs, [{ at: "2026-11-22T08:00:00Z", kind: "sketch" }, { at: "2026-11-24T08:00:00Z", kind: "build" }]);
+  assert.deepEqual(backs, [{ at: "2026-11-22T08:00:00Z", kind: "sketch", from: "ready" }, { at: "2026-11-24T08:00:00Z", kind: "build" }]);
+  // as `gh issue edit --remove-label ready --add-label not-ready` leaves it: the old label off first
+  const events = [["labeled", "ready", 20], ["unlabeled", "ready", 21], ["labeled", "not-ready", 21], ["unlabeled", "not-ready", 22], ["labeled", "needs-human", 22], ["unlabeled", "needs-human", 23], ["labeled", "not-ready", 23]].map(([type, label, d]) => ({ type, label, at: `2026-11-${d}T08:00:00Z` }));
+  assert.deepEqual(sendBacks(events, []).map((x) => x.at), ["2026-11-21T08:00:00Z"], "an answer to a question is no send-back");
 });
 
 test("the Brain link: the test site's page, a link the office wrote, or the folder on test, once there is a sketch", () => {

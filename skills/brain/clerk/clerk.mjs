@@ -15,7 +15,8 @@
 //   These write to GitHub (--dry-run says what they would write, and writes nothing):
 //   clerk add owner/repo --from FILE                one issue a line, from the capture grammar (or the text itself, or - for stdin)
 //   clerk pass [owner/repo]                         stage labels, «blocked by» from `after`, circles, conflicts, the pinned issues
-//   clerk meeting daily|weekly|release [owner/repo] a note on the pinned «Meetings»
+//   clerk meeting daily|weekly|release [owner/repo] a note on the pinned «Meetings» (--dry-run prints it, and needs no login)
+//   clerk meeting due [owner/repo]                  each note that is missing, only where «Meetings» is open: for a timer
 //   clerk labels owner/repo                         the missing labels of the repository's kind
 //
 // With no owner/repo: the repositories of ~/.office/office.json, else the one of brain/office.json in the
@@ -24,7 +25,8 @@
 import { readFileSync } from "node:fs";
 import { makeGh, ClerkError } from "./lib/gh.mjs";
 import { makeGitHub } from "./lib/github.mjs";
-import { add, freshen, labels, look, meeting, needingHuman, nextForOffice, pass, productOf, waitingForMe } from "./lib/commands.mjs";
+import { add, freshen, labels, look, needingHuman, nextForOffice, pass, productOf, waitingForMe } from "./lib/commands.mjs";
+import { meeting, MEETINGS } from "./lib/meetings.mjs";
 import { nextJson, nextText, nowJson, nowText, peopleJson, peopleText, weekText, whyText } from "./lib/render.mjs";
 import { loadSettings, REPO, SettingsError } from "./lib/settings.mjs";
 import { zone } from "./lib/dates.mjs";
@@ -36,7 +38,7 @@ const USAGE = `usage:
   clerk why owner/repo#N
   clerk add owner/repo --from FILE [--dry-run]  (or the text itself, or - to read it from standard input)
   clerk pass [owner/repo] [--dry-run]
-  clerk meeting daily|weekly|release [owner/repo] [--dry-run]
+  clerk meeting daily|weekly|release|due [owner/repo] [--dry-run]
   clerk labels owner/repo [--dry-run]
 options: --config FILE (default ~/.office/office.json), --no-pass, --now ISO-TIME`;
 
@@ -129,7 +131,7 @@ function main(argv) {
   }
   if (command === "meeting") {
     const kind = rest.shift();
-    if (!["daily", "weekly", "release"].includes(kind)) throw new UsageError("clerk meeting daily|weekly|release [owner/repo]");
+    if (!MEETINGS.includes(kind)) throw new UsageError("clerk meeting daily|weekly|release|due [owner/repo]");
     if (rest.length > 1) throw new UsageError(USAGE);
     meeting(github, settings, rest.length ? [repoWord(rest[0])] : all(), kind, { now, tz, env, dryRun: o.dryRun, say: out });
     return 0;

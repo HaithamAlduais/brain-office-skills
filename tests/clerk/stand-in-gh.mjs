@@ -244,7 +244,7 @@ if (path === "graphql") {
           repository: {
             issues: {
               pageInfo: p.pageInfo,
-              nodes: p.nodes.map((i) => ({ number: i.number, title: i.title, body: i.body, url: `https://github.com/${full}/issues/${i.number}`, createdAt: i.createdAt, closedAt: i.closedAt, labels: { nodes: i.labels.map((name) => ({ name })) }, ...history(full, i) })),
+              nodes: p.nodes.map((i) => ({ number: i.number, title: i.title, body: i.body, url: `https://github.com/${full}/issues/${i.number}`, createdAt: i.createdAt, closedAt: i.closedAt, milestone: i.milestone ? { title: i.milestone.title } : null, labels: { nodes: i.labels.map((name) => ({ name })) }, ...history(full, i) })),
             },
           },
         },
@@ -343,6 +343,8 @@ const rest = m[3] || "";
 const query = new URLSearchParams(m[4] || "");
 
 if (m[2] === "contents" && method === "GET") {
+  const text = (r.texts || {})[`${query.get("ref")}:${decodeURIComponent(rest)}`];
+  if (text !== undefined) answer({ type: "file", encoding: "base64", content: Buffer.from(text, "utf8").toString("base64") });
   if ((r.files || []).includes(`${query.get("ref")}:${decodeURIComponent(rest)}`)) answer({ type: "dir", path: decodeURIComponent(rest) });
   fail("gh: Not Found (HTTP 404)");
 }

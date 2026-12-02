@@ -14,10 +14,11 @@ Below, `<S>` is the folder of this skill and `<R>` is `owner/name`.
 | «is there anything for me?» | `node <S>/clerk/clerk.mjs now <R> --for <their login>` | theirs first: the questions, each with its recommended answer, and the sketches to accept |
 | «go on», «what is next?» (the office's own work) | `node <S>/clerk/clerk.mjs next <R>` | you take the first. One marked «begun already» has a branch or a pull request: go on from it, never start it again (with `--for <login>`, only orders that person wrote) |
 | «why is #12 there?» | `node <S>/clerk/clerk.mjs why <R>#12` | its place and reason, what was read from it, its days, and every line or comment that did **not** read |
+| «what happened today?», «… this week?» | `node <S>/clerk/clerk.mjs meeting daily <R> --dry-run`, or `weekly` | `meetings.md`, 1 |
 | «what is planned this week?» | `node <S>/clerk/clerk.mjs now <R> --week` | the seven days, with the minutes on each |
 | «add: …» in a few words | write their words to a file, then `node <S>/clerk/clerk.mjs add <R> --from words.txt --dry-run`, then without `--dry-run` | each issue made, and what was read from the words (section 7) |
 
-- **At the start of a sitting,** run `now <R> --for <their login>` once and say in a line or two what waits for them.
+- **At the start of a sitting,** run `now <R> --for <their login>` once and say in a line or two what waits for them. `now <R>` without a name also says **where the open orders stand**, the fullest stage first: that stage is cleared before anything new is started. Bring three to five decisions a sitting, the oldest first; more are waved through, not decided.
 - **`now`, `mine`, `next` and `why` only read.** Asking a question writes nothing on GitHub. (A person may change that for their own machine: `passFirst`, section 8.)
 - `--json` after `now` or `next` gives the same to a program; `--area <name>` after `now` shows one `area:` tag without moving any place; `now --needs-human` lists what waits for a person, whoever that is; `mine` is `now --for` with `gh`'s own login.
 - **With no `<R>`,** it takes the repositories of `~/.office/office.json`, or else the one in `brain/office.json` of the project you stand in.
@@ -56,7 +57,15 @@ Each open order is in the first of these that fits it.
 | `building` | stage `accepted` or `on-test`, still open | yes | yes |
 | `office` | stage `not-ready`: the office's turn, to sketch it | yes | yes |
 
-A `Start:` still to come, or `later`, is a reason (`starts 12-10`), not a class: the order keeps its place and gets its days from then. `next` leaves such an order out until its day, and the `queued`, `blocked` and `on-test` ones too. It lists what is `accepted` first (to build), then what is `not-ready` (to sketch), because finishing comes before starting; and it offers no new sketch while `sketchLimit` (7) sketches already wait for a person.
+A `Start:` still to come, or `later`, is a reason (`starts 12-10`), not a class: the order keeps its place and gets its days from then. `next` leaves such an order out until its day, and the `queued`, `blocked` and `on-test` ones too. It lists what is `accepted` first (to build), then what is `not-ready` (to sketch), because finishing comes before starting.
+
+**`next` starts no new sketch in two cases,** and says which:
+- **`sketchLimit` (7) sketches already wait for a person,** counted over every repository of the settings. More drawings would only wait longer. Bring the oldest ones to the person.
+- **The stop rule: more than `sentBackStop` (30 %) of the orders judged in the last 14 days were sent back,** with at least five judged. Judged is: shown as `ready`, or given a «yes» or a «no» by the checker. Sent back is: `not-ready` after `ready` or `accepted`, or a checker's «no». Something before the sketch is wrong then (the questions, a missing rule, a vague wish), and each new sketch repeats it. Read what came back, say the cause to the person, and mend that first.
+
+An order that was begun goes on in both: builds, and sketches that were shown once and came back. «Draw #12 anyway» is the person's word, and you do it.
+
+**An order whose sketch was sent back twice is not offered again.** `next` names it apart: the order is wrong, not the drawing. Ask its writer for its smallest form (`questions.md`), write that into the issue, and write the comment `<!-- office:review -->` saying what changed. From then on it is offered like any other. An accept in between starts the count anew.
 
 ### 4. What each label and line does
 
@@ -123,7 +132,7 @@ A comment whose **first word** is one of four commands is read, from the reposit
 
 It closes nothing, and changes no priority, date, assignee or existing link. `--dry-run` says what it would write. Run it when you wrote an `after`, when the person wants «Do now» kept on GitHub (say that it opens and pins one issue, before the first time), and at the end of a sitting that moved orders. No timer is needed.
 
-**How the days are booked.** Each person has 240 minutes a day across the orders assigned to them (those assigned to nobody share one such day); today only the part of the day still left. Fixed days and repeats are booked first, whole or not at all. Then room is held for every order with a deadline, as late as it can be, so that work with no date never eats it. Then every order is booked in its place: at most 60 minutes a day for one with no date, never in crumbs (the smallest piece is 5 to 25 minutes, by its size), and `whole` on the first day that fits it all. An order whose minutes do not fit before its deadline gets **no** days and says so: `at risk: needs 300 min before 12-08, has 140`. One whose deadline has passed gets none either: it needs a new date. Bring both to the person; they are the point of the plan. The minutes are guesses: `why` shows the guess beside the time the order really spent in each stage.
+**How the days are booked.** Each person has 240 minutes a day across the orders assigned to them (those assigned to nobody share one such day); today only the part of the day still left. Fixed days and repeats are booked first, whole or not at all. Then room is held for every order with a deadline, as late as it can be, so that work with no date never eats it. Then every order is booked in its place: at most 60 minutes a day for one with no date, never in crumbs (the smallest piece is 5 to 25 minutes, by its size), and `whole` on the first day that fits it all. An order whose minutes do not fit before its deadline gets **no** days and says so: `at risk: needs 300 min before 12-08, has 140`. One whose deadline has passed gets none either: it needs a new date. Bring both to the person; they are the point of the plan. The minutes are guesses: `why` shows the guess beside the time the order really spent in each stage, and the weekly note shows the same for each kind.
 
 ### 7. «Add …»: a few words become an order
 
@@ -165,13 +174,16 @@ print the overdue list / after #12 / whole
 | `horizonDays` | 90 | how far the days are booked, 1 to 366; a later date in an order stretches it |
 | `dayStart`, `dayEnd` | `08:00`, `22:00` | today's minutes shrink between them |
 | `sketchLimit` | 7 | no new sketch from `next` while this many wait for a person |
+| `sentBackStop` | 0.3 | 0 to 1: the stop rule's share (section 3). `1` switches it off |
 | `passFirst` | `false` | `true`: `now`, `next` and `why` make a pass first when this machine made none in the last five minutes |
 
 The numbers are starting guesses: change them when a real week says otherwise. A value out of its range is refused with its words. `--config <file>` names another file. The clerk keeps `clerk-state.json` beside the settings, written only by a `pass` or a note.
 
 **A person's own list** may be a repository of its own, `{"repo": "owner/life", "kind": "life", "budgets": {"total": {"fri": 60, "*": 180}, "home": {"*": 45}}}`. There every open issue is a task, with no `office` or stage label; the minutes are the weekday's `total`, and a task labelled `cat:home` takes from `home` as well; with no `budgets` nothing is booked. `now` shows Today, the week, what to follow up and what has no place. Its issue form is `clerk/forms/task.yml`. Nobody but the person works it: `next` refuses it.
 
-**Notes from facts only,** when the person asks for them: `meeting daily <R>`, `meeting weekly <R>` and, at a release tag `vYYYY.MM.DD-N`, `meeting release <R>` each write one comment on a pinned issue «Meetings» (opened the first time), never the same note twice. `--dry-run` first.
+**The notes of the day, the week and a release** (`meeting daily`, `weekly`, `release`, `due`), who writes them and how they are read: `meetings.md`.
+
+**The fixed words** are in `clerk/words.json`, once. A test holds `order.mjs`, `github.md`, SKILL.md, the Hermes dispatcher and the `/brain` pages to them.
 
 ### 9. Where it runs, and what it asks GitHub
 

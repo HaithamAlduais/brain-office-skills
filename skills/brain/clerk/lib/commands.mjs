@@ -3,20 +3,20 @@
 import { isOffice, officeLogins, order } from "../order.mjs";
 import { ClerkError } from "./gh.mjs";
 import { WORDS } from "./words.mjs";
-import { bodyMark, brainOf, insiders, markOf, sendBacks, spentIn, stageFix, stageOf, toTask, waitsFor } from "./tasks.mjs";
+import { bodyMark, brainOf, insiders, lastLabelled, markOf, sendBacks, shapeAgain, spentIn, stageFix, stageOf, toTask, waitsFor } from "./tasks.mjs";
 import { readState, repoState, withLock, writeState } from "./settings.mjs";
-import { addDays, clock, day, week } from "./dates.mjs";
+import { clock, day } from "./dates.mjs";
 import { parseCapture } from "./capture.mjs";
 import * as say from "./render.mjs";
 
-const DAY_MS = 86400000;
+export const DAY_MS = 86400000;
 const FRESH_MS = WORDS.clerk.defaults.freshMinutes * 60 * 1000;
 export const PINNED = { doNow: WORDS.pinned.office[0], meetings: WORDS.pinned.office[1], thisWeek: WORDS.pinned.life[1] };
-const MARK = WORDS.clerk.ownMarks;
+export const MARK = WORDS.clerk.ownMarks;
 const lower = (s) => String(s || "").toLowerCase();
 const same = (a, b) => String(a || "").replace(/\r\n/g, "\n").trim() === String(b || "").replace(/\r\n/g, "\n").trim();
 const nodesOf = (c) => (Array.isArray(c) ? c : c && Array.isArray(c.nodes) ? c.nodes : []).filter(Boolean);
-const inRepo = (id, repo) => lower(id).startsWith(`${lower(repo)}#`);
+export const inRepo = (id, repo) => lower(id).startsWith(`${lower(repo)}#`);
 const refOf = (id) => {
   const at = id.lastIndexOf("#");
   return { repo: id.slice(0, at), number: Number(id.slice(at + 1)) };
@@ -102,6 +102,7 @@ export function look(github, settings, asked, { viewer, now, tz }) {
     for (const t of v.tasks) {
       t.brainLink = brainOf(t);
       t.waitsForWho = waitsFor(t, v.owner);
+      t.since = lastLabelled(t, t.stage) || t.createdAt;
       t.waitedBy = [];
     }
   }
@@ -112,7 +113,7 @@ export function look(github, settings, asked, { viewer, now, tz }) {
 // The clerk writes only as the office: with any other gh login it reads only.
 const theOffice = (o) => (Array.isArray(o) ? o.join(" or ") : o);
 const notOffice = (settings, viewer) => officeLogins(settings.officeLogin).length > 0 && !isOffice(viewer, settings.officeLogin);
-function refuseIfNotOffice(settings, viewer) {
+export function refuseIfNotOffice(settings, viewer) {
   if (notOffice(settings, viewer)) {
     throw new ClerkError(`read only: the office writes as ${theOffice(settings.officeLogin)}, and gh is signed in as ${viewer}: what it wrote now would not be trusted. Sign gh in as the office, or put ${viewer} in officeLogin`);
   }
@@ -128,9 +129,9 @@ function written(github, task, name, text) {
 }
 
 // The clerk's own issue («Do now», «This week», «Meetings»): by the number it keeps, else pinned,
-// else among the issues the office opened; reopened if closed, opened if there is none, pinned,
-// and read back by its number.
-function ownIssue(github, view, v, state, markName, title, body, { dryRun, say: tell }) {
+// else among the issues the office opened. `ownIssue` also reopens it if closed, opens it if there is
+// none, pins it, and reads it back by its number.
+export function findOwnIssue(github, view, v, state, markName) {
   const rs = repoState(state, v.repo);
   const mark = bodyMark(markName);
   const mine = (i) => !!i && String(i.body || "").startsWith(mark) && !!i.author && isOffice(i.author.login, view.officeLogin);
@@ -143,6 +144,12 @@ function ownIssue(github, view, v, state, markName, title, body, { dryRun, say: 
   if (!issue) issue = pins.find(mine) || null;
   const several = officeLogins(view.officeLogin).length > 1 && !github.overRest();
   if (!issue) issue = github.findOwn(v.repo, several ? undefined : view.viewer, mine);
+  return { issue, pins };
+}
+
+export function ownIssue(github, view, v, state, markName, title, body, { dryRun, say: tell }) {
+  const rs = repoState(state, v.repo);
+  let { issue, pins } = findOwnIssue(github, view, v, state, markName);
   if (issue && issue.state !== "OPEN") {
     tell(`«${title}» #${issue.number} was closed: reopened`);
     if (!dryRun) github.reopen(v.repo, issue.number);
@@ -329,36 +336,67 @@ export function needingHuman(view, repo) {
 }
 
 // A sketch that waits for a person: `ready`, or `needs-human` with the office's questions as its newest mark.
-function waitingSketch(t) {
+export function waitingSketch(t) {
   if (t.kind === "life") return false;
   if (t.stage === "ready") return true;
   if (t.stage !== "needs-human") return false;
-  const last = [...t.marks].reverse().find((m) => ["questions", "sketch", "build", "verdict", "on-test", "review"].includes(m.name));
+  const last = [...t.marks].reverse().find((m) => WORDS.clerk.turnMarks.includes(m.name));
   return !!last && last.name === "questions";
 }
 
 // What the office itself can work now, the first first: the accepted orders to build, then the orders
 // to sketch, each kind in the one order, with nothing in their way (a blocked or queued one, and one
-// that begins on a later day, is not here). One whose branch or open pull request is there says so. No new sketch while `sketchLimit` of them wait for a person.
+// that begins on a later day, is not here). One whose branch or open pull request is there says so.
+// No new sketch while `sketchLimit` of them wait for a person, and none while too many orders come back
+// (the stop rule): a sketch that was shown before is mended all the same. One sent back twice is not drawn
+// again: it is shaped again with its writer first.
 export function nextForOffice(github, view, repo, login) {
   const v = view.views.find((x) => lower(x.repo) === lower(repo));
   const free = inOrder(v.tasks).filter((t) => t.kind === "office" && !t.plan.repeat && t.plan.begins <= view.today && (!login || lower(t.author) === lower(login)));
   const build = free.filter((t) => t.plan.class === "building" && t.stage === "accepted");
-  const sketch = free.filter((t) => t.plan.class === "office");
+  const turn = free.filter((t) => t.plan.class === "office");
+  const again = turn.filter(shapeAgain);
+  const sketch = turn.filter((t) => !again.includes(t));
+  const first = (t) => !t.sketched && !sendBacks(t.events, t.marks).length;
   const waiting = view.tasks.filter(waitingSketch).length;
   const full = waiting >= view.settings.sketchLimit;
-  const jobs = [...build.map((task) => ({ job: "build", task })), ...(full ? [] : sketch.map((task) => ({ job: "sketch", task })))];
+  // The closed orders are read only when the stop rule can hold something.
+  const back = !full && sketch.some(first) ? sentBackLately(view, closedLately(github, view, view.now.getTime() - STOP_DAYS * DAY_MS)) : null;
+  const stop = full || !!(back && back.stopped);
+  const now = sketch.filter((t) => !stop || !first(t));
+  const jobs = [...build.map((task) => ({ job: "build", task })), ...now.map((task) => ({ job: "sketch", task }))];
   const begun = jobs.length ? github.begun(v.repo) : [];
-  const kinds = { build: "build|fix", sketch: "sketch" };
+  const kinds = { build: "build|fix|clean", sketch: "sketch|found" };
   for (const j of jobs) {
     const hit = begun.find((b) => new RegExp(`^(?:${kinds[j.job]})/${j.task.number}(?:-|$)`).test(b.branch));
     j.begun = hit ? (hit.pull ? `pull request #${hit.pull} (${hit.branch})` : `the branch ${hit.branch}`) : null;
   }
-  return { jobs, held: full ? sketch.length : 0, waiting };
+  return { jobs, held: sketch.length - now.length, waiting, full, back, again };
+}
+
+const STOP_DAYS = 14;
+
+// The office orders closed (or changed after they were closed) since a moment, in every office repository of the view.
+export function closedLately(github, view, sinceMs) {
+  const since = new Date(sinceMs).toISOString();
+  return view.views.filter((v) => v.product.kind !== "life").flatMap((v) => github.closedSince(v.repo, since).map((n) => closedTask(n, v.product, { officeLogin: view.officeLogin, now: view.now })));
+}
+
+// The stop rule's numbers: of the orders a person or the checker judged in the last 14 days, how many were sent
+// back. Fewer than five judged say nothing yet (one «wrong» of two is no sign), so they stop nothing.
+export function sentBackLately(view, closed) {
+  const from = view.now.getTime() - STOP_DAYS * DAY_MS;
+  const lately = (x) => Date.parse(x.at) >= from;
+  const judged = [...view.tasks.filter((t) => t.kind === "office"), ...closed].filter(
+    (x) => x.events.some((e) => e.type === "labeled" && e.label === "ready" && lately(e)) || x.marks.some((m) => m.name === "verdict" && !/^human\b/.test(m.args) && lately(m)),
+  );
+  const back = judged.filter((x) => sendBacks(x.events, x.marks).some(lately)).length;
+  const share = judged.length ? back / judged.length : 0;
+  return { judged: judged.length, back, share, stopped: judged.length >= WORDS.clerk.defaults.sentBackFrom && share > view.settings.sentBackStop };
 }
 
 // A closed office issue, read for the meetings.
-function closedTask(node, product, { officeLogin, now }) {
+export function closedTask(node, product, { officeLogin, now }) {
   const comments = nodesOf(node.comments).map((c) => ({ author: c.author ? c.author.login : null, body: c.body || "", at: c.createdAt, url: c.url }));
   const events = nodesOf(node.timelineItems)
     .filter((n) => n.label)
@@ -374,220 +412,15 @@ function closedTask(node, product, { officeLogin, now }) {
     createdAt: node.createdAt,
     closedAt: node.closedAt,
     onTest: labels.includes("on-test"),
+    milestone: node.milestone ? node.milestone.title : null,
+    kinds: labels.filter((l) => l.startsWith(WORDS.clerk.prefixes.kind)),
+    body: node.body || "",
     mends: /^[ \t>*_-]*\**Mends\**[ \t]*:/im.test(node.body || ""),
     comments,
     events,
     marks,
     sentBack: sendBacks(events, marks),
     spent: spentIn(events, node.createdAt, node.closedAt || now),
-  };
-}
-
-function lastLabelled(task, label, sinceMs) {
-  let at = null;
-  for (const e of task.events) {
-    if (e.type !== "labeled" || e.label !== label) continue;
-    if (sinceMs != null && Date.parse(e.at) < sinceMs) continue;
-    if (!at || Date.parse(e.at) > Date.parse(at)) at = e.at;
-  }
-  return at;
-}
-
-function median(values) {
-  if (!values.length) return null;
-  const s = [...values].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
-// The release note: one comment on «Meetings» for the newest release tag `vYYYY.MM.DD-N`: what landed
-// on test between the previous tag and this one, each with its issue and its on-test comment, and
-// what was sent back, each with the person's words (`wrong: …`).
-const RELEASE_TAG = /^v(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/;
-function releases(github, repo) {
-  const key = (name) => name.match(RELEASE_TAG).slice(1).map(Number);
-  return github
-    .tags(repo)
-    .filter((t) => RELEASE_TAG.test(t.name))
-    .sort((a, b) => {
-      const x = key(a.name);
-      const y = key(b.name);
-      for (let i = 0; i < 4; i += 1) if (x[i] !== y[i]) return y[i] - x[i];
-      return 0;
-    });
-}
-
-function releaseNote(github, view, v, state, { now, dryRun, say: tell }) {
-  const tags = releases(github, v.repo);
-  if (!tags.length) {
-    tell(`${v.repo}: no release tag (vYYYY.MM.DD-N) yet`);
-    return 0;
-  }
-  const [tag, prev] = tags;
-  const tagAt = github.commitDate(v.repo, tag.sha);
-  const prevAt = prev ? github.commitDate(v.repo, prev.sha) : new Date(Date.parse(tagAt) - 90 * DAY_MS).toISOString();
-  const issue = ownIssue(github, view, v, state, MARK.meetings, PINNED.meetings, say.meetingsBody(), { dryRun, say: tell });
-  if (!issue) return 0;
-  const mark = `office:${MARK.meeting} release ${tag.name}`;
-  const recent = !issue.created && issue.number ? github.comments(v.repo, issue.number, prevAt) : [];
-  if (recent.some((c) => (markOf({ author: c.author ? c.author.login : null, body: c.body }, view.officeLogin) || {}).name === MARK.meeting && String(c.body).split(/\r?\n/, 1)[0].includes(mark))) {
-    tell(`${v.repo}: the release note ${tag.name} is written already`);
-    return 0;
-  }
-  const inWindow = (at) => !!at && Date.parse(at) > Date.parse(prevAt) && Date.parse(at) <= Date.parse(tagAt);
-  const closed = github.closedSince(v.repo, prevAt).map((n) => closedTask(n, v.product, { officeLogin: view.officeLogin, now }));
-  const landed = closed.filter((c) => c.onTest && inWindow(c.closedAt)).sort((a, b) => Date.parse(a.closedAt) - Date.parse(b.closedAt));
-  for (const c of landed) {
-    const onTest = [...c.marks].reverse().find((m) => m.name === "on-test");
-    c.onTestUrl = onTest ? onTest.url : null;
-  }
-  const wrong = WORDS.clerk.sayWhatIsWrong;
-  const seenNumbers = new Set();
-  const back = [];
-  for (const x of [...v.tasks, ...closed]) {
-    if (seenNumbers.has(x.number)) continue;
-    seenNumbers.add(x.number);
-    const said = x.comments.filter((c) => c.author && lower(String(c.body).trim()).startsWith(wrong) && inWindow(c.at));
-    for (const c of said) back.push({ number: x.number, at: c.at, who: c.author, words: String(c.body).trim().slice(wrong.length).split(/\r?\n/, 1)[0].trim() });
-    if (!said.length) for (const b of sendBacks(x.events, x.marks)) if (b.kind === "sketch" && inWindow(b.at)) back.push({ number: x.number, at: b.at, who: null, words: null });
-  }
-  back.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.number - b.number);
-  const note = say.releaseNote(tag.name, prev ? prev.name : null, { landed, back }, { tz: view.tz, repo: v.repo });
-  tell(`${v.repo}: the release note ${tag.name} on «Meetings» #${issue.number || "(new)"}${dryRun ? " (dry run: nothing written)" : ""}`);
-  if (!dryRun) github.comment(v.repo, issue.number, note);
-  return 1;
-}
-
-// The facts of a day or a week, as one comment on an office repository's «Meetings»; never
-// the same note twice. A life repository has no «Meetings»: its week is «This week», and the weekly
-// note of each office repository carries its minutes done. `release` writes the release note.
-export function meeting(github, settings, asked, kind, { now, tz, env, dryRun = false, say: tell = () => {} }) {
-  if (!["daily", "weekly", "release"].includes(kind)) throw new ClerkError(`a meeting is daily, weekly or release, not ${kind}`);
-  const offices = asked.filter((a) => productOf(settings, a).kind !== "life");
-  for (const a of asked) if (!offices.includes(a)) tell(`${a}: a life repository has no «Meetings»; its week is in «This week»`);
-  if (!offices.length) throw new ClerkError("no office repository to write a meeting note on");
-  const viewer = github.viewer();
-  refuseIfNotOffice(settings, viewer);
-  // The sketches that wait are counted across every repository of the settings.
-  const view = look(github, settings, [...offices, ...settings.repos.map((r) => r.repo)], { viewer, now, tz });
-  const state = readState(env);
-  if (kind === "release") {
-    let written = 0;
-    for (const v of view.views.filter((x) => offices.some((a) => lower(a) === lower(x.repo)))) written += releaseNote(github, view, v, state, { now, dryRun, say: tell });
-    if (!dryRun) writeState(state, env);
-    return { notes: written };
-  }
-  const today = view.today;
-  const key = kind === "daily" ? today : week(today);
-  const sinceMs = now.getTime() - (kind === "daily" ? 1 : 7) * DAY_MS;
-  const stopMs = now.getTime() - 14 * DAY_MS;
-  const closed = [];
-  const lifeClosed = new Map();
-  for (const v of view.views) {
-    const life = v.product.kind === "life";
-    if (life && kind !== "weekly") continue;
-    const nodes = github.closedSince(v.repo, new Date(Math.min(sinceMs, stopMs)).toISOString(), { life });
-    if (life) lifeClosed.set(v.repo, nodes.filter((n) => n.closedAt && Date.parse(n.closedAt) >= now.getTime() - 7 * DAY_MS));
-    else for (const n of nodes) closed.push(closedTask(n, v.product, { officeLogin: view.officeLogin, now }));
-  }
-  const judged = [
-    ...view.tasks.filter((t) => t.kind === "office").map((t) => ({ events: t.events, marks: t.marks, sentBack: sendBacks(t.events, t.marks) })),
-    ...closed.map((c) => ({ events: c.events, marks: c.marks, sentBack: c.sentBack })),
-  ].filter((x) => x.events.some((e) => e.type === "labeled" && e.label === "ready" && Date.parse(e.at) >= stopMs) || x.marks.some((m) => m.name === "verdict" && Date.parse(m.at) >= stopMs));
-  const backs = judged.filter((x) => x.sentBack.some((b) => Date.parse(b.at) >= stopMs)).length;
-  const sketches = { waiting: view.tasks.filter(waitingSketch).length, limit: settings.sketchLimit, share: judged.length ? backs / judged.length : 0, judged: judged.length, stop: settings.sentBackStop };
-  // For the weekly note: each life repository's minutes done this week, per cat: label, and the
-  // guessed minutes against the minutes done of the tasks finished this week. The finished
-  // tasks are read by order.mjs too, so their lines and `done` comments read the same way.
-  const lives = [];
-  if (kind === "weekly") {
-    const weekStart = addDays(today, -6);
-    for (const v of view.views.filter((x) => x.product.kind === "life")) {
-      const perCat = new Map();
-      const add_ = (cat, m) => perCat.set(cat || "(no cat)", (perCat.get(cat || "(no cat)") || 0) + m);
-      for (const t of v.tasks) for (const d of t.plan.doneByDay) if (d.day >= weekStart && d.day <= today) add_(t.plan.cat, d.minutes);
-      const finished = order((lifeClosed.get(v.repo) || []).map((n) => ({ ...n, repo: v.repo })), { ...settings, officeLogin: view.officeLogin, timezone: view.tz }, today, view.clock).tasks;
-      for (const t of finished) for (const d of t.doneByDay) if (d.day >= weekStart && d.day <= today) add_(t.cat, d.minutes);
-      lives.push({
-        repo: v.repo,
-        perCat: [...perCat.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
-        finished: finished.length,
-        guessed: finished.reduce((s, t) => s + t.minutes, 0),
-        done: finished.reduce((s, t) => s + t.done, 0),
-      });
-    }
-  }
-  let notes = 0;
-  for (const v of view.views.filter((x) => offices.some((a) => lower(a) === lower(x.repo)))) {
-    const mine = (x) => lower(x.repo) === lower(v.repo);
-    const landed = closed.filter((c) => mine(c) && c.onTest && Date.parse(c.closedAt) >= sinceMs).sort((a, b) => Date.parse(a.closedAt) - Date.parse(b.closedAt));
-    for (const c of landed) {
-      const onTest = [...c.marks].reverse().find((m) => m.name === "on-test");
-      c.onTestUrl = onTest ? onTest.url : null;
-    }
-    const waiting = v.tasks
-      .filter((t) => t.plan.class === "waiting-person")
-      .map((t) => ({ task: t, since: lastLabelled(t, t.stage, null) || t.createdAt }))
-      .sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-    const risk = inOrder(v.tasks.filter((t) => t.plan.place && (t.plan.overdue || t.plan.atRisk || t.plan.nowShort || t.plan.noRoom.length || t.plan.unbooked)));
-    const issue = ownIssue(github, view, v, state, MARK.meetings, PINNED.meetings, say.meetingsBody(), { dryRun, say: tell });
-    if (!issue) continue;
-    const mark = `office:${MARK.meeting} ${kind} ${key}`;
-    // The notes of the last days, by the office: never the same note twice, and for the weekly note
-    // the daily notes it can count (a timer or a cloud task that stopped shows here).
-    const recent = !issue.created && issue.number ? github.comments(v.repo, issue.number, new Date(sinceMs - DAY_MS).toISOString()) : [];
-    const meetings = recent.map((c) => ({ mark: markOf({ author: c.author ? c.author.login : null, body: c.body }, view.officeLogin), first: String(c.body).split(/\r?\n/, 1)[0] })).filter((x) => x.mark && x.mark.name === MARK.meeting);
-    if (meetings.some((x) => x.first.includes(mark))) {
-      tell(`${v.repo}: the ${kind} note ${key} is written already`);
-      continue;
-    }
-    let watch = null;
-    if (kind === "weekly") {
-      const from = addDays(today, -6);
-      const dailies = [...new Set(meetings.map((x) => x.mark.args.match(/^daily (\d{4}-\d{2}-\d{2})$/)).filter(Boolean).map((m) => m[1]).filter((d) => d >= from && d <= today))].sort();
-      const last = dailies.length ? dailies[dailies.length - 1] : null;
-      watch = { notes: dailies.length, last, silent: !last || last < addDays(today, -1) };
-    }
-    const note = say.meetingNote(
-      kind,
-      key,
-      {
-        oldest: waiting[0] || null,
-        ready: v.tasks.map((t) => ({ task: t, at: lastLabelled(t, "ready", sinceMs) })).filter((x) => x.at).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-        waiting,
-        landed,
-        risk,
-        circles: view.plan.circles.filter((c) => c.ids.some((id) => inRepo(id, v.repo))),
-        conflicts: view.plan.conflicts.filter((c) => c.ids.some((id) => inRepo(id, v.repo))),
-        outside: v.tasks.filter((t) => t.plan.outside.length),
-        followUps: v.tasks.filter((t) => t.plan.followUpDue),
-        sketches,
-        week: kind === "weekly" ? weekNumbers(landed) : null,
-        lives,
-        watch,
-      },
-      { tz, today, repo: v.repo },
-    );
-    tell(`${v.repo}: the ${kind} note ${key} on «Meetings» #${issue.number || "(new)"}${dryRun ? " (dry run: nothing written)" : ""}`);
-    if (!dryRun) github.comment(v.repo, issue.number, note);
-    notes += 1;
-  }
-  if (!dryRun) writeState(state, env);
-  return { notes };
-}
-
-// The week's five numbers, from the tasks that landed on test this week.
-function weekNumbers(landed) {
-  const n = landed.length;
-  const days = landed.map((c) => (Date.parse(c.closedAt) - Date.parse(c.createdAt)) / DAY_MS);
-  const waited = landed.map((c) => ["proposed", "ready", "needs-human"].reduce((s, k) => s + (c.spent[k] || 0), 0) / 60000);
-  return {
-    landed: n,
-    middleDays: median(days),
-    sentBack: n ? landed.filter((c) => c.sentBack.length >= 1).length / n : null,
-    sentBackTwice: n ? landed.filter((c) => c.sentBack.length >= 2).length / n : null,
-    mends: n ? landed.filter((c) => c.mends).length / n : null,
-    humanMinutes: n ? waited.reduce((a, b) => a + b, 0) / n : null,
   };
 }
 

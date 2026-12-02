@@ -1,7 +1,7 @@
 // What the clerk says: plain text for a person or a chat, Markdown for GitHub, JSON for a program.
 // On GitHub a task is written as #n alone: GitHub shows each issue's own title in its place.
 import { bodyMark, questionsOf } from "./tasks.mjs";
-import { addDays, clock, daysBetween, day as dayOf, weekdayOf } from "./dates.mjs";
+import { addDays, daysBetween, day as dayOf, weekdayOf } from "./dates.mjs";
 
 const lower = (s) => String(s || "").toLowerCase();
 const DAY_NAMES = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
@@ -32,9 +32,23 @@ export function spentText(t) {
   return `guess ${t.plan.minutes} min${parts.length ? ` · ${parts.join(" · ")}` : ""}`;
 }
 
-function nameIn(t, repo) {
+export function nameIn(t, repo) {
   return lower(t.repo) === lower(repo) ? `#${t.number}` : `${t.repo}#${t.number}`;
 }
+
+// Where the open tasks stand: each stage with how many stand at it and the one that stood there longest,
+// the fullest stage first, because the fullest one is what to clear first.
+export function standing(tasks, today, tz) {
+  const by = new Map();
+  for (const t of tasks) by.set(t.stage, [...(by.get(t.stage) || []), t]);
+  return [...by.entries()]
+    .map(([stage, list]) => {
+      const oldest = [...list].sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)[0];
+      return { stage, count: list.length, oldest, days: daysBetween(dayOf(oldest.since, tz), today) };
+    })
+    .sort((a, b) => b.count - a.count || b.days - a.days);
+}
+export const standingText = (rows, repo) => rows.map((r) => `${r.stage} ${r.count} (${r.count > 1 ? "the longest " : ""}${nameIn(r.oldest, repo)}, ${r.days === 1 ? "1 day" : `${r.days} days`})`).join(" · ");
 
 const head = (t) => `${t.plan.place || "–"} ${t.plan.class}`.padEnd(10);
 const lineOf = (t, repo) => `${head(t)} ${nameIn(t, repo)} ${t.title} · ${localize(t.plan.reason, repo)}`.trimEnd();
@@ -83,6 +97,7 @@ export function nowText(view, repo, { area, todayOnly = false } = {}) {
     lines.push(`           brain: ${t.brainLink || "no sketch yet"}`);
     lines.push(`           ${t.url}`);
   };
+  if (shown.length && !area) lines.push(`Where they stand: ${standingText(standing(v.tasks, view.today, view.tz), repo)}`);
   lines.push("Do now");
   if (doable.length) doable.forEach(detail);
   else lines.push("  nothing");
@@ -165,7 +180,7 @@ export function weekText(view, repo) {
 }
 
 // `clerk next`: what the office itself can work now, the first first.
-export function nextText(view, repo, { jobs, held, waiting }, login) {
+export function nextText(view, repo, { jobs, held, waiting, full, back, again }, login) {
   const whose = login ? ` written by @${login}` : "";
   const free = jobs.filter((j) => !j.begun).length;
   const lines = [free ? `${repo}: ${free} to work now${whose}, the first first` : `${repo}: nothing to do${whose ? `: no order${whose} is free to work` : ""}`];
@@ -174,12 +189,14 @@ export function nextText(view, repo, { jobs, held, waiting }, login) {
     if (begun) lines.push(`       begun already: ${begun}`);
     lines.push(`       ${task.url}`);
   }
-  if (held) lines.push(`${held} more wait for their sketch: ${waiting} sketches already wait for a person, and the limit is ${view.settings.sketchLimit}`);
+  if (held && full) lines.push(`${held} more wait for their sketch: ${waiting} sketches already wait for a person, and the limit is ${view.settings.sketchLimit}`);
+  else if (held) lines.push(`${held} more wait for their sketch: ${back.back} of the ${back.judged} orders judged in the last 14 days were sent back (more than ${Math.round(view.settings.sentBackStop * 100)}%), so only what was begun is worked. Find out why they come back first`);
+  for (const t of again) lines.push(`${nameIn(t, repo)} ${t.title}: its sketch was sent back twice. Shape the order again with its writer, smaller, before anyone draws it again`, `       ${t.url}`);
   return lines.join("\n");
 }
 
-export function nextJson(repo, { jobs, held, waiting }) {
-  return { repo, jobs: jobs.map(({ job, task, begun }) => ({ job, begun, ...one(task) })), sketchesHeld: held, sketchesWaiting: waiting };
+export function nextJson(repo, { jobs, held, waiting, back, again }) {
+  return { repo, jobs: jobs.map(({ job, task, begun }) => ({ job, begun, ...one(task) })), sketchesHeld: held, sketchesWaiting: waiting, sentBack: back, shapeAgain: again.map(one) };
 }
 
 export function peopleText(view, repo, tasks, heading) {
@@ -410,91 +427,10 @@ export function thisWeekBody(view, v) {
   return out.join("\n");
 }
 
-// The release note.
-export function releaseNote(tag, prev, { landed, back }, { tz, repo }) {
-  const out = [`<!-- office:meeting release ${tag} -->`, `### Release note, ${tag} (${prev ? `since ${prev}` : "the first release tag"})`, "", "**What it holds**", ""];
-  if (landed.length) for (const c of landed) out.push(`- #${c.number} (landed ${dayOf(c.closedAt, tz)})${c.onTestUrl ? ` · [on test](${c.onTestUrl})` : ""}`);
-  else out.push("- nothing landed between the two tags");
-  out.push("", "**Sent back since the last release**", "");
-  if (back.length) for (const b of back) out.push(`- #${b.number} (${dayOf(b.at, tz)}${b.who ? `, @${b.who}` : ""}): ${b.words ? `«${localize(b.words, repo)}»` : "sent back by the label, with no words written"}`);
-  else out.push("- none");
-  return out.join("\n");
-}
-
-export function meetingsBody() {
-  return [bodyMark("meetings"), "", "The clerk writes its daily, weekly and release notes here, from facts only (no AI)."].join("\n");
-}
-
 export function circleComment(circle, repo) {
   return [bodyMark("circle"), localize(circle.words, repo)].join("\n");
 }
 
 export function conflictComment(c, repo) {
   return [bodyMark("conflict"), localize(c.words, repo)].join("\n");
-}
-
-const pct = (x) => (x == null ? "none landed" : `${Math.round(x * 100)}%`);
-
-export function meetingNote(kind, key, facts, { tz, today, repo }) {
-  const title = kind === "daily" ? `Daily note, ${today}` : `Weekly note, ${key} (the 7 days to ${today})`;
-  const out = [`<!-- office:meeting ${kind} ${key} -->`, `### ${title}`, ""];
-  const section = (name, items, fmt) => {
-    out.push(`**${name}**`, "");
-    if (items.length) for (const x of items) out.push(`- ${localize(fmt(x), repo)}`);
-    else out.push("- none");
-    out.push("");
-  };
-  const since = (iso) => {
-    const d = dayOf(iso, tz);
-    const n = daysBetween(d, today);
-    return `since ${d} (${n === 0 ? "today" : n === 1 ? "1 day" : `${n} days`})`;
-  };
-  if (kind === "weekly") {
-    const w = facts.week;
-    out.push(
-      "**The five numbers**",
-      "",
-      `1. Days from order to test, the middle value: ${w.middleDays == null ? "none landed" : `${w.middleDays.toFixed(1)}`}`,
-      `2. Sent back: ${pct(w.sentBack)}; sent back twice: ${pct(w.sentBackTwice)}`,
-      `3. Mend an earlier task: ${pct(w.mends)}`,
-      `4. Landed on test: ${w.landed}`,
-      `5. Minutes a person was waited for, per landed task: ${w.humanMinutes == null ? "none landed" : Math.round(w.humanMinutes)}`,
-      "",
-    );
-    if (facts.watch && facts.watch.notes) {
-      const x = facts.watch;
-      out.push("**The daily notes**", "", `- daily notes in these 7 days: ${x.notes}, the last on ${x.last}`);
-      if (x.silent) out.push(`- no daily note since ${x.last}: what writes it each day may have stopped`);
-      out.push("");
-    }
-    section("Landed on test", facts.landed, (c) => `#${c.number} (${dayOf(c.closedAt, tz)})${c.onTestUrl ? ` · [on test](${c.onTestUrl})` : ""}`);
-    for (const l of facts.lives || []) {
-      out.push(`**${l.repo}, a person's own tasks**`, "");
-      out.push(`- minutes done this week, per category: ${l.perCat.length ? l.perCat.map(([c, m]) => `${c} ${m}`).join(" · ") : "none"}`);
-      out.push(`- finished this week: ${l.finished} tasks; guessed ${l.guessed} min, done ${l.done} min`, "");
-    }
-    return out.join("\n").trimEnd();
-  }
-  out.push("**The oldest task that waits for a person**", "");
-  out.push(facts.oldest ? `- ${nameIn(facts.oldest.task, repo)}: ${since(facts.oldest.since)}` : "- none");
-  out.push("");
-  section("Became ready since yesterday", facts.ready, (x) => `${nameIn(x.task, repo)} (${clock(x.at, tz)})${x.task.brainLink ? ` · [sketch](${x.task.brainLink})` : ""}`);
-  section("Waits for a person", facts.waiting, (x) => `${nameIn(x.task, repo)}: for ${x.task.waitsForWho}, ${since(x.since)}`);
-  section("Landed on test", facts.landed, (c) => `#${c.number} (${dayOf(c.closedAt, tz)})${c.onTestUrl ? ` · [on test](${c.onTestUrl})` : ""}`);
-  section("Overdue and at risk", facts.risk, (t) => `${nameIn(t, repo)}: ${t.plan.reason}`);
-  section("Circles, conflicts, outside waits and follow-ups", [...facts.circles.map((c) => ({ c })), ...facts.conflicts.map((k) => ({ k })), ...facts.outside.map((t) => ({ t })), ...facts.followUps.map((f) => ({ f }))], (x) => {
-    if (x.c) return `a circle: ${x.c.way.join(" → ")}`;
-    if (x.k) return `a conflict: ${x.k.words}`;
-    if (x.f) return `${nameIn(x.f, repo)}: waiting; follow up ${x.f.plan.followUp}`;
-    return `${nameIn(x.t, repo)} ${x.t.plan.outside.map((o) => `waits for ${o.id || "an issue it cannot read"} (outside${o.unknown ? ", unknown" : ""})`).join(", ")}`;
-  });
-  const s = facts.sketches;
-  out.push("**Sketches that wait**", "");
-  out.push(`- ${s.waiting} of ${s.limit} across the office's repositories`);
-  out.push(
-    s.judged
-      ? `- sent back in the last 14 days: ${Math.round(s.share * 100)}% of ${s.judged}; ${s.share > s.stop ? `above the stop of ${Math.round(s.stop * 100)}%: no new sketch starts, only mending` : `the stop is ${Math.round(s.stop * 100)}%: sketching goes on`}`
-      : "- nothing was judged in the last 14 days",
-  );
-  return out.join("\n").trimEnd();
 }

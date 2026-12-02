@@ -7,8 +7,11 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { WORDS } from "./words.mjs";
 
 export class SettingsError extends Error {}
+
+const D = WORDS.clerk.defaults;
 
 export const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -112,8 +115,8 @@ export function loadSettings(file, env = process.env, folder = process.cwd()) {
     officeLogin: project ? project.officeLogin : null,
     timezone: project ? project.timezone : null,
     minutesPerPersonPerDay: 240,
-    sketchLimit: 7,
-    sentBackStop: 0.3,
+    sketchLimit: D.sketchLimit,
+    sentBackStop: D.sentBackStop,
     horizonDays: 90,
     dayStart: "08:00",
     dayEnd: "22:00",
@@ -174,8 +177,8 @@ export function loadSettings(file, env = process.env, folder = process.cwd()) {
     timezone: raw.timezone || base.timezone,
     passFirst: raw.passFirst === true,
     minutesPerPersonPerDay: ranged("minutesPerPersonPerDay", 0, 1440, 240),
-    sketchLimit: ranged("sketchLimit", 0, 1000, 7),
-    sentBackStop: ranged("sentBackStop", 0, 1, 0.3),
+    sketchLimit: ranged("sketchLimit", 0, 1000, D.sketchLimit),
+    sentBackStop: ranged("sentBackStop", 0, 1, D.sentBackStop),
     horizonDays: ranged("horizonDays", 1, 366, 90),
     dayStart,
     dayEnd,

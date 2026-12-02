@@ -19,7 +19,6 @@ const sketchOf = (n) => `https://github.com/${REPO}/tree/sketch/${n}-x/brain/ord
 const onTestOf = (n) => `https://github.com/${REPO}/tree/test/brain/orders/${n}`;
 const ownOf = (w, mark, repo = REPO) => w.world().repos[repo].issues.find((i) => String(i.body).startsWith(`<!-- office:${mark} -->`) && i.author === "owner");
 const doNowOf = (w, repo = REPO) => ownOf(w, "do-now", repo);
-const meetingsOf = (w) => ownOf(w, "meetings");
 const LATER = "2026-11-28T09:06:00Z";
 const sectionOf = (body, name) => {
   const lines = body.split("\n");
@@ -69,6 +68,7 @@ test("now makes a pass first, then prints «Do now», «Being built» and everyt
   assert.deepEqual(stageLabels(w.issue(7)), ["not-ready"]);
   assert.deepEqual(r.out.trimEnd().split("\n"), [
     "owner/trial, 2026-11-28: 1 can be done now, 7 open office tasks",
+    "Where they stand: not-ready 4 (the longest #1, 17 days) · ready 2 (the longest #2, 16 days) · needs-human 1 (#3, 15 days)",
     "Do now",
     "2 doable   #2 Task 2 · prio 1 from #4; 11-28 30",
     "           stage: ready | waits for: a person: accept, or say what is wrong | spent: guess 30 min",
@@ -384,177 +384,16 @@ test("labels: the missing ones are made; one of the team's with another colour o
   const r = w.run(["labels", REPO]);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /owner\/trial: Ready is there already and kept as it is \(colour ffffff -> 0e8a16, meaning "x" -> "The sketch exists; a person may accept"\)/);
-  assert.match(r.out, /owner\/trial: 20 labels made, 1 kept that differ, 1 as they should be$/m);
+  assert.match(r.out, /owner\/trial: 21 labels made, 1 kept that differ, 1 as they should be$/m);
   const list = w.world().repos[REPO].labelList;
-  assert.equal(list.length, 23);
+  assert.equal(list.length, 24);
   assert.deepEqual(list.find((l) => l.name === "Ready"), { name: "Ready", color: "ffffff", description: "x" });
   assert.deepEqual(list.find((l) => l.name === "bug"), { name: "bug", color: "d73a4a", description: "" });
   assert.deepEqual(list.find((l) => l.name === "now"), { name: "now", color: "e11d21", description: "Today only; set again on another day" });
   assert.ok(!list.some((l) => l.name.startsWith("cat:")));
   w.clearCalls();
-  assert.match(w.run(["labels", REPO]).out, /0 labels made, 1 kept that differ, 21 as they should be/);
+  assert.match(w.run(["labels", REPO]).out, /0 labels made, 1 kept that differ, 22 as they should be/);
   assert.deepEqual(w.writes(), []);
-});
-
-function meetingWorld(extra = {}) {
-  const on = (label, at, actor = "owner") => ({ type: "labeled", label, actor, at });
-  const off = (label, at, actor = "owner") => ({ type: "unlabeled", label, actor, at });
-  return world({
-    ...extra,
-    issues: [
-      issue(20, { labels: ["office", "ready"], events: [on("ready", "2026-11-28T06:00:00Z")] }),
-      issue(21, { labels: ["office", "needs-human"], events: [on("needs-human", "2026-11-25T10:00:00Z")], comments: [officeSays("questions round=1", "1. Which?")] }),
-      issue(22, {
-        labels: ["office", "on-test"],
-        state: "CLOSED",
-        createdAt: "2026-11-20T05:00:00Z",
-        closedAt: "2026-11-28T05:00:00Z",
-        events: [on("not-ready", "2026-11-20T05:00:00Z"), off("not-ready", "2026-11-22T05:00:00Z"), on("ready", "2026-11-22T05:00:00Z"), on("not-ready", "2026-11-23T05:00:00Z"), off("ready", "2026-11-23T05:00:00Z"), on("accepted", "2026-11-24T05:00:00Z"), off("not-ready", "2026-11-24T05:00:00Z"), on("on-test", "2026-11-28T05:00:00Z")],
-        comments: [{ ...officeSays("on-test", "The links.", "2026-11-28T05:00:00Z"), url: "https://github.com/owner/trial/issues/22#on-test" }],
-      }),
-      issue(23, { labels: ["office", "not-ready"], body: "Deadline: 2026-11-26" }),
-      issue(24, { labels: ["office", "ready"], events: [on("ready", "2026-11-20T06:00:00Z")] }),
-      issue(25, { labels: ["office", "on-test"], state: "CLOSED", body: "Mends: #22", createdAt: "2026-11-22T05:00:00Z", closedAt: "2026-11-24T05:00:00Z" }),
-      issue(26, { labels: ["office", "proposed"], author: "stranger", events: [on("proposed", "2026-11-27T09:00:00Z")] }),
-    ],
-  });
-}
-
-test("meeting daily: the facts of the day on «Meetings», once a day, with the reasons from booking the days", () => {
-  const w = meetingWorld();
-  const r = w.run(["meeting", "daily", REPO]);
-  assert.equal(r.code, 0, r.err);
-  const m = meetingsOf(w);
-  assert.deepEqual([m.title, m.pinned, m.comments.length], ["Meetings", true, 1]);
-  assert.equal(
-    m.comments[0].body,
-    [
-      "<!-- office:meeting daily 2026-11-28 -->",
-      "### Daily note, 2026-11-28",
-      "",
-      "**The oldest task that waits for a person**",
-      "",
-      "- #21: since 2026-11-25 (3 days)",
-      "",
-      "**Became ready since yesterday**",
-      "",
-      `- #20 (06:00) · [sketch](${onTestOf(20)})`,
-      "",
-      "**Waits for a person**",
-      "",
-      "- #21: for a person: an answer, since 2026-11-25 (3 days)",
-      "- #26: for the owner's tap (@owner), since 2026-11-27 (1 day)",
-      "",
-      "**Landed on test**",
-      "",
-      "- #22 (2026-11-28) · [on test](https://github.com/owner/trial/issues/22#on-test)",
-      "",
-      "**Overdue and at risk**",
-      "",
-      "- #23: deadline passed 11-26",
-      "",
-      "**Circles, conflicts, outside waits and follow-ups**",
-      "",
-      "- none",
-      "",
-      "**Sketches that wait**",
-      "",
-      "- 3 of 7 across the office's repositories",
-      "- sent back in the last 14 days: 33% of 3; above the stop of 30%: no new sketch starts, only mending",
-    ].join("\n"),
-  );
-  const again = w.run(["meeting", "daily", REPO]);
-  assert.match(again.out, /the daily note 2026-11-28 is written already/);
-  assert.equal(meetingsOf(w).comments.length, 1);
-  const tomorrow = w.run(["meeting", "daily", REPO], { now: "2026-11-29T09:00:00Z" });
-  assert.equal(tomorrow.code, 0, tomorrow.err);
-  assert.equal(meetingsOf(w).comments.length, 2);
-});
-
-test("meeting weekly: the five numbers, and a life repository's minutes done per category", () => {
-  const lifeTasks = [
-    issue(1, { labels: ["cat:home"], body: "Minutes: 60", comments: [{ author: "owner", body: "done 20", createdAt: "2026-11-27T10:00:00Z" }] }),
-    issue(2, { labels: ["cat:home"], body: "Minutes: 30", state: "CLOSED", closedAt: "2026-11-26T10:00:00Z", updatedAt: "2026-11-26T10:00:00Z", comments: [{ author: "owner", body: "done 25 2026-11-25", createdAt: "2026-11-25T10:00:00Z" }] }),
-    issue(3, { labels: [], body: "Minutes: 15", comments: [{ author: "owner", body: "done", createdAt: "2026-11-28T08:00:00Z" }] }),
-  ];
-  const w = meetingWorld({ settings: { repos: [{ repo: REPO }, { repo: LIFE, kind: "life", budgets: { total: { "*": 120 }, home: { "*": 60 } } }] }, extraRepos: { [LIFE]: { owner: "owner", collaborators: ["owner"], issues: lifeTasks } } });
-  assert.equal(w.run(["meeting", "daily", REPO], { now: "2026-11-27T09:00:00Z" }).code, 0);
-  assert.equal(w.run(["meeting", "daily", REPO]).code, 0);
-  const r = w.run(["meeting", "weekly", REPO]);
-  assert.equal(r.code, 0, r.err);
-  assert.equal(
-    meetingsOf(w).comments[2].body,
-    [
-      "<!-- office:meeting weekly 2026-W48 -->",
-      "### Weekly note, 2026-W48 (the 7 days to 2026-11-28)",
-      "",
-      "**The five numbers**",
-      "",
-      "1. Days from order to test, the middle value: 5.0",
-      "2. Sent back: 50%; sent back twice: 0%",
-      "3. Mend an earlier task: 50%",
-      "4. Landed on test: 2",
-      "5. Minutes a person was waited for, per landed task: 720",
-      "",
-      "**The daily notes**",
-      "",
-      "- daily notes in these 7 days: 2, the last on 2026-11-28",
-      "",
-      "**Landed on test**",
-      "",
-      "- #25 (2026-11-24)",
-      "- #22 (2026-11-28) · [on test](https://github.com/owner/trial/issues/22#on-test)",
-      "",
-      "**owner/life, a person's own tasks**",
-      "",
-      "- minutes done this week, per category: home 45 · (no cat) 15",
-      "- finished this week: 1 tasks; guessed 30 min, done 25 min",
-    ].join("\n"),
-  );
-  assert.match(w.run(["meeting", "weekly", REPO]).out, /the weekly note 2026-W48 is written already/);
-  // a week with no daily note at all says nothing of them: a project may not write any
-  const quiet = meetingWorld();
-  assert.equal(quiet.run(["meeting", "weekly", REPO]).code, 0);
-  assert.doesNotMatch(meetingsOf(quiet).comments[0].body, /daily note/);
-  const lifeOnly = w.run(["meeting", "daily", LIFE]);
-  assert.equal(lifeOnly.code, 1);
-  assert.match(lifeOnly.out, /owner\/life: a life repository has no «Meetings»; its week is in «This week»/);
-  assert.match(lifeOnly.err, /no office repository to write a meeting note on/);
-});
-
-test("the release note: what landed between two release tags, and what was sent back with the person's words; once", () => {
-  const w = meetingWorld();
-  w.edit((repo) => {
-    repo.tags = [
-      { name: "v2026.11.28-1", sha: "b2", date: "2026-11-28T06:00:00Z" },
-      { name: "nightly", sha: "c3", date: "2026-11-28T07:00:00Z" },
-      { name: "v2026.11.20-1", sha: "a1", date: "2026-11-20T00:00:00Z" },
-    ];
-    repo.issues.find((i) => i.number === 22).comments.push({ author: "mate", body: "wrong: the total should be bold", createdAt: "2026-11-23T04:00:00Z" });
-  });
-  const r = w.run(["meeting", "release", REPO]);
-  assert.equal(r.code, 0, r.err);
-  assert.equal(
-    meetingsOf(w).comments[0].body,
-    [
-      "<!-- office:meeting release v2026.11.28-1 -->",
-      "### Release note, v2026.11.28-1 (since v2026.11.20-1)",
-      "",
-      "**What it holds**",
-      "",
-      "- #25 (landed 2026-11-24)",
-      "- #22 (landed 2026-11-28) · [on test](https://github.com/owner/trial/issues/22#on-test)",
-      "",
-      "**Sent back since the last release**",
-      "",
-      "- #22 (2026-11-23, @mate): «the total should be bold»",
-    ].join("\n"),
-  );
-  assert.match(w.run(["meeting", "release", REPO]).out, /the release note v2026\.11\.28-1 is written already/);
-  w.edit((repo) => repo.tags.unshift({ name: "v2026.11.28-2", sha: "d4", date: "2026-11-28T08:00:00Z" }));
-  w.run(["meeting", "release", REPO]);
-  assert.match(meetingsOf(w).comments[1].body, /^<!-- office:meeting release v2026\.11\.28-2 -->\n### Release note, v2026\.11\.28-2 \(since v2026\.11\.28-1\)\n\n\*\*What it holds\*\*\n\n- nothing landed between the two tags/);
-  assert.match(world({}).run(["meeting", "release", REPO]).out, /owner\/trial: no release tag \(vYYYY\.MM\.DD-N\) yet/);
 });
 
 test("one order across the settings' repositories: a blocker in another, one outside, one unreadable", () => {
@@ -571,6 +410,7 @@ test("one order across the settings' repositories: a blocker in another, one out
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(r.out.trimEnd().split("\n"), [
     "owner/trial, 2026-11-28: 0 can be done now, 3 open office tasks",
+    "Where they stand: ready 3 (the longest #1, 17 days)",
     "Do now",
     "  nothing",
     "Everything else, in order",
@@ -579,6 +419,7 @@ test("one order across the settings' repositories: a blocker in another, one out
     "– blocked  #3 Task 3 · waits for an issue it cannot read (outside, unknown)",
     "",
     "owner/other, 2026-11-28: 0 can be done now, 1 open office tasks",
+    "Where they stand: not-ready 1 (#7, 11 days)",
     "Do now",
     "  nothing",
     "Everything else, in order",
@@ -801,7 +642,7 @@ test("no settings file: the repository and its test branch come from brain/offic
   const cwd = w.asProject(PROJECT);
   const r = w.run(["now"], { cwd });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /^owner\/trial, 2026-11-28: 1 can be done now, 7 open office tasks\nDo now\n2 doable {3}#2 Task 2 · prio 1 from #4; 11-28 30\n/);
+  assert.match(r.out, /^owner\/trial, 2026-11-28: 1 can be done now, 7 open office tasks\nWhere they stand: [^\n]+\nDo now\n2 doable {3}#2 Task 2 · prio 1 from #4; 11-28 30\n/);
   assert.match(w.run(["why", `${REPO}#4`], { cwd }).out, /\nbrain: https:\/\/github\.com\/owner\/trial\/tree\/staging\/brain\/orders\/4\n/);
   assert.deepEqual(w.writes(), [], "asking writes nothing");
   assert.equal(w.state(), null);
@@ -885,6 +726,36 @@ test("next: what the office can build, then sketch, in the one order; nothing bl
   const full = w.run(["next", REPO]).out.trimEnd().split("\n");
   assert.deepEqual(full.filter((l) => /^(build|sketch) /.test(l)).map((l) => l.slice(0, 9)), ["build  #4", "build  #3"]);
   assert.equal(full.at(-1), "2 more wait for their sketch: 1 sketches already wait for a person, and the limit is 1");
+  assert.deepEqual(w.writes(), []);
+});
+
+test("next: when too many orders come back no new sketch is started, what came back is mended, and one sent back twice is shaped again", () => {
+  const on = (label, at) => ({ type: "labeled", label, actor: "owner", at: `2026-11-${at}T05:00:00Z` });
+  const off = (label, at) => ({ type: "unlabeled", label, actor: "owner", at: `2026-11-${at}T05:00:00Z` });
+  // as `gh issue edit` writes it: the old label off, the new one on, in the same second
+  const back = (...days) => [on("not-ready", 10), ...days.flatMap((d) => [off("not-ready", d), on("ready", d), off("ready", d + 1), on("not-ready", d + 1)])];
+  const landed = (n) => issue(n, { labels: ["office", "on-test"], state: "CLOSED", closedAt: "2026-11-27T05:00:00Z", events: [on("ready", 20), off("ready", 21), on("accepted", 21)] });
+  const w = world({
+    issues: [
+      issue(1, { labels: ["office", "not-ready"] }),
+      issue(2, { labels: ["office", "not-ready"], events: back(20) }),
+      issue(3, { labels: ["office", "not-ready"], events: back(18, 22) }),
+      // shaped again since, or accepted between: drawn again like any other
+      issue(4, { labels: ["office", "not-ready"], events: back(18, 22), comments: [officeSays("review", "Say it again, smaller.", "2026-11-24T05:00:00Z")] }),
+      ...[10, 11, 12, 13].map(landed),
+    ],
+  });
+  const stopped = w.run(["next", REPO, "--no-pass"]);
+  assert.equal(stopped.code, 0, stopped.err);
+  const jobs = (out) => out.split("\n").filter((l) => /^(build|sketch) /.test(l)).map((l) => l.slice(0, 9));
+  assert.deepEqual(jobs(stopped.out), ["sketch #2", "sketch #4"]);
+  assert.match(stopped.out, /\n1 more wait for their sketch: 3 of the 7 orders judged in the last 14 days were sent back \(more than 30%\)/);
+  assert.match(stopped.out, /\n#3 Task 3: its sketch was sent back twice\. Shape the order again with its writer/);
+  const j = JSON.parse(w.run(["next", REPO, "--no-pass", "--json"]).out)[0];
+  assert.deepEqual([j.sketchesHeld, j.sentBack.stopped, j.sentBack.judged, j.shapeAgain.map((t) => t.id)], [1, true, 7, ["owner/trial#3"]]);
+  // fewer than five judged say nothing yet
+  w.edit((repo) => (repo.issues = repo.issues.filter((i) => i.state === "OPEN")));
+  assert.deepEqual(jobs(w.run(["next", REPO, "--no-pass"]).out), ["sketch #1", "sketch #2", "sketch #4"]);
   assert.deepEqual(w.writes(), []);
 });
 

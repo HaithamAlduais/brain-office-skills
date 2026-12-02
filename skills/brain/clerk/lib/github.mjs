@@ -48,7 +48,7 @@ const Q_CLOSED = `query ClerkClosedSince($owner: String!, $name: String!, $since
   repository(owner: $owner, name: $name) {
     issues(first: 40, after: $after, states: CLOSED, labels: $labels, filterBy: {since: $since}, orderBy: {field: UPDATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
-      nodes { number title body url createdAt closedAt labels(first: 40) { nodes { name } } ${HISTORY} }
+      nodes { number title body url createdAt closedAt milestone { title } labels(first: 40) { nodes { name } } ${HISTORY} }
     }
   }
 }`;
@@ -393,8 +393,19 @@ export function makeGitHub(gh, { rest = process.env.OFFICE_GH_REST === "1", say 
     // The office's work already begun: open pull requests and branches, each with the branch's name.
     begun(repo) {
       const pulls = restPages(`repos/${repo}/pulls?state=open`).map((p) => ({ branch: p.head.ref, pull: p.number }));
-      const refs = ["sketch", "build", "fix"].flatMap((k) => restPages(`repos/${repo}/git/matching-refs/heads/${k}/`)).map((r) => ({ branch: r.ref.replace(/^refs\/heads\//, ""), pull: null }));
+      const refs = ["sketch", "build", "fix", "found", "clean"].flatMap((k) => restPages(`repos/${repo}/git/matching-refs/heads/${k}/`)).map((r) => ({ branch: r.ref.replace(/^refs\/heads\//, ""), pull: null }));
       return [...pulls, ...refs];
+    },
+
+    // A text file of the repository at a branch; null when it is not there.
+    file(repo, branch, path) {
+      try {
+        const f = gh.api(`repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`);
+        return f && f.type === "file" ? Buffer.from(f.content || "", "base64").toString("utf8") : null;
+      } catch (e) {
+        if (e instanceof GhError && e.notFound) return null;
+        throw e;
+      }
     },
 
     labels(repo) {
