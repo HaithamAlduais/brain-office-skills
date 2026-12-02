@@ -6,7 +6,8 @@
 //
 //   node <skill folder>/checks/run.mjs [check …] --base origin/<test> [options]
 //
-//   check …          some of them (default: every one the product has, then secret-scan and text-scan)
+//   check …          some of them (default: every one the product has, then secret-scan, text-scan, and voice
+//                    where the base's brain/voice.md has its list «Never say»)
 //   --base <rev>     the test branch, as git names it (default origin/test). The commands are read from ITS
 //                    brain/checks.json, never the change's own, so a change cannot loosen the check that judges it
 //   --head <rev>     the commit to check (default HEAD)
@@ -31,6 +32,7 @@ import { pathToFileURL } from "node:url";
 import { checksFilesOf } from "../hermes/checks.mjs";
 import { clean } from "./clean.mjs";
 import { scanDiff, scanText } from "./scan.mjs";
+import { sayFound, voiceDiff, voiceOf } from "./voice.mjs";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
 const OURS = ["secret-scan", "text-scan"];
@@ -57,6 +59,7 @@ function freshCopy(root, sha, { name: baseName, sha: baseSha }, scratch, name) {
   const to = join(scratch, name);
   execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", root, to], { stdio: ["ignore", "pipe", "pipe"] });
   git(to, ["config", "core.autocrlf", "false"]);
+  git(to, ["config", "core.longpaths", "true"]); // Windows: a path longer than 260 characters
   git(to, ["config", "core.hooksPath", "/dev/null"]);
   git(to, ["checkout", "--quiet", "--detach", sha]);
   git(to, ["remote", "set-url", "origin", "no-remote-in-a-check"]);
@@ -266,7 +269,39 @@ const howItRuns = (text) => {
   }
 };
 
-/** The files of the change that define the checks, and the tests it changes or deletes (a new test is expected). */
+/** Does this command do all that it did? The same, or the same and then one more that must also pass. */
+export function grew(was, now) {
+  if (now === was) return true;
+  if (typeof now !== "string" || !now.startsWith(`${was} && `)) return false;
+  return !/[|;&`\n]|\$\(/.test(now.slice(was.length + 4).replaceAll("&&", ""));
+}
+
+/** Does the new text of brain/checks.json or of a package.json only add a check, and loosen none? Everything that was
+ *  there is as it was, or grew. Any other file is never judged here: an added line can loosen it. `had`: the commands
+ *  that were there before there was a brain/checks.json. */
+export function onlyAdds(file, was, now, had = {}) {
+  try {
+    const n = JSON.parse(now);
+    const all = (a, b, rest) => JSON.stringify(Object.entries(a).filter(([k]) => k !== rest).sort()) === JSON.stringify(Object.entries(b).filter(([k]) => k !== rest).sort());
+    if (file === "brain/checks.json") {
+      const w = was === null ? null : JSON.parse(was);
+      return (w === null ? (n.folder ?? ".") === "." : all(w, n, "checks")) && Object.entries(w?.checks ?? had).every(([k, line]) => grew(line, n.checks?.[k]));
+    }
+    if (!/(?:^|\/)package\.json$/.test(file) || was === null) return false;
+    const w = JSON.parse(howItRuns(was));
+    const scripts = Object.entries(w.scripts ?? {}).filter(([, line]) => !/no test specified/.test(line));
+    // a new «pretest» runs before a check that was there, and could change what it sees
+    const before = Object.keys(n.scripts ?? {}).some((k) => !(k in (w.scripts ?? {})) && /^(?:pre|post)/.test(k));
+    return all(w, JSON.parse(howItRuns(now)), "scripts") && !before && scripts.every(([k, line]) => grew(line, n.scripts?.[k]));
+  } catch {
+    return false;
+  }
+}
+
+const NARROWED = /\.(?:only|skip|skipIf|todo|fixme|fails)\b|\b(?:xit|xdescribe|xtest|fit|fdescribe)\(|skip:|pytest\.mark\.(?:skip|xfail)|\bt\.Skip/;
+
+/** The files of the change that define the checks (`adds`: those that only add a check and loosen none), and the tests
+ *  it changes or deletes (a new test is expected). */
 export function touched(root, base, head, conf) {
   const from = git(root, ["merge-base", base, head]).trim();
   const rows = git(root, ["diff", "--no-renames", "--name-status", from, head]).split("\n").filter(Boolean).map((r) => r.split("\t"));
@@ -277,9 +312,18 @@ export function touched(root, base, head, conf) {
   }
   const locks = new Set([...LOCKS.map(([l]) => l), "npm-shrinkwrap.json"]);
   const isPackage = (f) => /(?:^|\/)package\.json$/.test(f);
+  const defining = rows.map(([, f]) => f).filter((f) => (define.has(f) && !locks.has(posix.basename(f)) && !(isPackage(f) && howItRuns(read(f)) === howItRuns(fileAt(root, head, f)))) || f.startsWith(".github/workflows/"));
+  const adds = defining.filter((f) => onlyAdds(f, read(f), fileAt(root, head, f), conf.checks));
+  const how = (status, f) => {
+    if (status === "D") return "deleted";
+    const diff = git(root, ["diff", "--no-renames", "--no-color", "--no-ext-diff", "-U0", from, head, "--", f]).split("\n").slice(4);
+    if (diff.some((l) => l.startsWith("+") && NARROWED.test(l))) return "changed: it skips or narrows";
+    return diff.some((l) => l.startsWith("-")) ? "changed" : "only added to";
+  };
   return {
-    definitions: rows.map(([, f]) => f).filter((f) => (define.has(f) && !locks.has(posix.basename(f)) && !(isPackage(f) && howItRuns(read(f)) === howItRuns(fileAt(root, head, f)))) || f.startsWith(".github/workflows/")),
-    tests: rows.filter(([how, f]) => how !== "A" && TEST_FILE.test(f)).map(([how, f]) => `${f} (${how === "D" ? "deleted" : "changed"})`),
+    definitions: defining.filter((f) => !adds.includes(f)),
+    adds,
+    tests: rows.filter(([status, f]) => status !== "A" && TEST_FILE.test(f)).map(([status, f]) => `${f} (${how(status, f)})`),
   };
 }
 
@@ -335,7 +379,8 @@ export async function main(argv, { cwd = process.cwd(), print = (s) => console.l
     conf.setup ??= now.setup;
   }
   const minutes = o.minutes ?? conf.minutes ?? 30;
-  const all = [...Object.keys(conf.checks), ...OURS];
+  const voice = conf.checks.voice ? null : voiceOf(readBase("brain/voice.md"));
+  const all = [...Object.keys(conf.checks), ...OURS, ...(voice ? ["voice"] : [])];
   const unknown = o.checks.filter((n) => !all.includes(n));
   if (unknown.length) throw new Error(`there is no check «${unknown.join(", ")}» here: ${all.join(", ")} (${conf.from})`);
   const names = o.checks.length ? all.filter((n) => o.checks.includes(n)) : all;
@@ -390,6 +435,11 @@ export async function main(argv, { cwd = process.cwd(), print = (s) => console.l
         results.set("text-scan", found.length ? { state: "failed", words: whereFound(found) } : { state: "passed", words: `nothing found in ${read}` });
       }
     }
+    if (voice && names.includes("voice")) {
+      const r = voiceDiff(voice, base, { cwd: root, head });
+      for (const f of r.found) print(`voice: ${sayFound(f)}`);
+      results.set("voice", r.found.length ? { state: "failed", words: `${r.found.length} found: ${few(r.found.map(sayFound))}` } : { state: "passed", words: `nothing found in ${r.lines} added lines, with ${voice.words.length} words of the list` });
+    }
     const changes = touched(root, base, head, conf);
     print(`\n━━━ the checks at ${head.slice(0, 7)} ━━━`);
     const checks = names.map((n) => {
@@ -398,7 +448,8 @@ export async function main(argv, { cwd = process.cwd(), print = (s) => console.l
       print(`office/${n}: ${r.state} ${description}`);
       return { context: `office/${n}`, state: r.state, description, ...(r.onBase ? { onBase: r.onBase } : {}) };
     });
-    if (changes.definitions.length) notes.push(`the change touches what defines the checks, so a person decides: ${changes.definitions.join(", ")}`);
+    if (changes.definitions.length) notes.push(`the change touches what defines the checks, so a person decides: ${changes.definitions.join(", ")} (unless the checker shows that it only adds: reviewers.md, section 3)`);
+    if (changes.adds.length) notes.push(`the change adds a check and loosens none, so it needs no person for that: ${changes.adds.join(", ")}`);
     if (changes.tests.length) notes.push(`the change changes or deletes tests that were there; the checker reads each: ${changes.tests.join(", ")}`);
     for (const n of notes) print(`note: ${n}`);
     const result = { head, base, dirty, checks, touches: changes, notes };

@@ -249,7 +249,7 @@ node brain-ui/brain.mjs done                       # the count, each gap with it
 
 - Without `--site` it takes them from the built product on this machine.
 - **Look at the pictures before you commit them:** no real person's name, figure or face may be left uncovered.
-- Commit `brain/shots/` alone, on a branch of its own, by a pull request into the test branch. `brain/shots/missed.json` goes with it: the map reads each tile's reason there.
+- Commit `brain/shots/` with the landing's other records, in one pull request (`github.md`, 3.5 H, 5). `brain/shots/missed.json` goes with it: the map reads each tile's reason there. The sign-in reader is code: it comes with a build, or with the setup.
 
 ### 5.8 The orders from GitHub: `GET /brain/api/issues`
 

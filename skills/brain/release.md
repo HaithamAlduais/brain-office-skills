@@ -50,7 +50,7 @@ Your word: «#12 is right» · «#12 back: what is wrong» · «#12 remove: why�
 
 ## 3. The candidate: one commit, all of it checked together, all of it walked
 
-Changes that each passed can fail together, so the whole is looked at once. Do it the evening before, or at the start of the sitting. A background office is paused meanwhile.
+Changes that each passed can fail together, so the whole is looked at once. Do it the evening before, or at the start of the sitting. A background office is paused meanwhile (Hermes: both switches of `office-background.md`, C8).
 
 1. **The ground:** `gates.md`, 5, step 1, from the last release. A commit nobody's pull request put there stops the release. The same list, without `-v 1`, is what goes out. The newest release:
    ```sh

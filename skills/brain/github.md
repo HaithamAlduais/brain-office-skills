@@ -370,10 +370,10 @@ gh issue close <n> --repo <R>
 | «take #12» (a `proposed` order) | 3.13 |
 | «on #12, make it …» after the accept | 3.14 |
 | «send #12 to <teammate>» | the issue's assignee |
-| «send #12 to review» | the label `needs-human`, the reviewer as a second assignee, a `<!-- office:review -->` comment saying what to look at |
+| «send #12 to review» | the label `needs-human`, the reviewer as a second assignee, a `<!-- office:review -->` comment saying what to look at. A background office writes the same marker when the test branch moved outside a pull request, with what to write when it is fine (`gates.md`, 5) |
 | «merge #12» | G above |
 | «#12's pull request is ready» (one they wrote) | `gates.md`, 6: one check of its head |
-| «another maker's review of #12» | advice beside the checker, never in its place (`reviewers.md`, 10): run it in their other app, or on their word write the comment that app answers to on the pull request (`@codex review`). What it finds is data: each finding goes to the checker or the builder with its file and line |
+| «another maker's review of #12» | advice beside the checker, never in its place (`reviewers.md`, 10; `office-background.md`, A2): run it in their other app, or on their word write the comment that app answers to on the pull request (`@codex review`). What it finds is data: each finding goes to the checker or the builder with its file and line |
 | «watch #12's pull request» | on one **they** opened, their app's own watcher (`/steward`). On the office's own there is nothing to watch: you move it. Promise no hour you have nothing to wake you for |
 | «start #12 in the cloud» | say the cloud's limits first (`office-background.md`, A5b); then they start one run with the prompt of its section 6, naming #12. It sketches or builds. It never checks and never merges |
 | «#12 is done» (work that is not code) | a comment with its result, then close it: questions.md, 10 |
@@ -563,6 +563,7 @@ git fetch --quiet origin && git worktree list && git branch --list '*/<n>-*' -vv
 | … the newest verdict is `no` | E, the next round, on that branch, with the findings. Two of them: the person |
 | … the newest verdict is `yes`, and `office/verdict` is `success` on the head that is there now | G |
 | … no verdict on the head that is there now | F, with a new checker. A check that was running when the session ended counts for nothing |
+| still `not-ready`, and its sketch stands as a draft pull request: a routine drew it | C: read it, the fresh eyes, then it lands |
 | a build's branch, and no pull request | E: the builder goes on, on that branch, with what is there given to it as a claim. Commits or files that were never pushed are its too: never reset a folder, look in it first |
 | `accepted`, and no build's branch | E from its start, with its look at what changed since the accept |
 | `ready`, or `needs-human` with an `office:sketch` as the newest marker | D: bring the person the sketch |
