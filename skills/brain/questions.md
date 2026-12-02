@@ -1,6 +1,6 @@
 # From a wish to an order: look, question, argue, write it whole
 
-Read by the master (SKILL.md) when a person says a wish, a fault or an idea, answers a question, or has an order on GitHub that nobody questioned. The examples are a small library's: books, members, loans. Section 12 is one order from the first sentence to the written issue.
+Read by the master (SKILL.md) when a person says a wish, a fault or an idea, answers a question, or has an order on GitHub that nobody questioned. The examples are a small library's: books, members, loans. Section 12 is one order from the first sentence to the written issue. A talk of goals, rivals, a market or a price, or «what can it do today?», is `business.md`, until a wish comes out of it.
 
 An order with a hole costs a sketch, a build and a round trip. The same hole costs one question now. So you do not take dictation: you look first, ask what only the person can decide, say where you would do it differently and why, and write down the result so fully that whoever draws, builds and checks it never has to ask.
 
@@ -335,6 +335,7 @@ A video, a post, a call, a contract, a report, a member with a problem: kind `mi
 - **Its labels:** `office`, `kind:mission` and `needs-human`, with whoever does it as assignee (`-f 'assignees[]=<login>'`). `needs-human` keeps every program off it: there is nothing for them to draw.
 - **You may do it yourself,** through a worker, when its output is a text or a file. A report lands as `brain/missions/<n>.md` by a record's pull request.
 - **Sending, publishing or signing is the person's hand,** or their yes to the exact text.
+- **Finding out before building** is a mission too, when nobody can say whether a wish is worth it and one more question would not settle it. Offer it in one line: «I cannot tell you that this is worth building. An hour of looking would: 1) look first (recommended) 2) build it anyway». It looks in three places: the product walked as each role it touches, others outside, and the people who use it (section 11). It ends in a report (its form: `business.md`, 4) where each finding says **build · try first · later · do not**, and in the orders the person keeps from it. It changes no code, and what it was sure of before it looked is written down before it looks.
 - **Done:** one comment with the result (a link, or the file's place) and what was not done; then close it. «Back, …» opens it again with a `wrong:` comment.
 - **A member with a problem** is work for whoever looks after that member: what they said, what they tried, what it costs them, since when. What is found in the product becomes its own fault or change.
 
@@ -371,10 +372,14 @@ The last sitting is the date of the newest commit of `brain/memory/state.md`; wi
 
 **Promise no hour.** «I will look at it tonight» needs something that wakes you. Do the safe thing now, or say what must happen first.
 
-**Someone who uses the product, not its team:** do not question them on a design. Twenty minutes, in their words, never leading:
+**Someone who uses the product, not its team:** do not question them on a design. First, five minutes: open the product as their role, and read the orders that name them or their role, so that you ask nothing that is answered. Write down their role, how long they have used it, and the day. Then twenty minutes, in their words, never leading:
 1. Walk me through the last time you used it. 2. Where did you stop, go back or ask someone? 3. What do you do outside it to finish? 4. Which screen would you not miss? 5. What did you expect that did not happen? 6. What takes longest, and how often? 7. What have you seen elsewhere that you wished for here? 8. If one thing could change, which, and why that one?
 
-Then: «May I come back when it is built?» Promise nothing. Write each finding as its own `proposed` order, with «<role>, <date>: "<their words>"» under «Why». One person is a reason to look, three who agree are a reason to build.
+Then: «May I come back when it is built?» Promise nothing: no day, and not that it will be built.
+
+**The same day,** each finding becomes its own `proposed` order, with «<role>, <date>: "<their words>"» under «Why», and no name: the person who talked to them keeps it. A stop (2, 5) is a fault or a change; what they do outside (3) is a wish; a screen they would not miss (4) is something to take away (section 9); how long and how often (6) are its numbers. A finding that is an order already goes there as a comment: it is one more who says so. One person is a reason to look, three who agree are a reason to build.
+
+**They said yes to «may I come back»:** write «show it to the <role> of <date>» on the order. When it is right and released, remind the person, and give them the order's film (`checks.md`, 10) or the address to try. They send it; you never do. What comes back is the next finding.
 
 ## 12. One order, from a sentence to the issue
 
