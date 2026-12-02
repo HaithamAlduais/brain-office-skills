@@ -71,11 +71,11 @@ A team's own issues and labels are never touched: the office works only on issue
 
 ## What was proven, and what was not
 
-- **One real run, not done yet in this version.** This section is filled in after the real run of the unified skill.
+- **One order ran from its sentence to the test branch** on a scratch Next.js project, with earlier versions of this skill (up to bundle 0.3.1) and fresh sessions that had only the skill. The Brain was laid down, and a small change was sketched, read by fresh eyes, accepted, built, checked by a worker that did not build it, merged into `test`, looked at on a local build and pictured. The session that finished it asked the person 4 questions, in one message. Every place where the skill failed it was written down; most are mended here, and the mended text has not been run again yet.
 - **The Hermes plugin has never run on a real Hermes with a real model.** It is tested against stand-ins of `gh` and `hermes` (`node --test "tests/hermes/*.test.mjs"`; the setup's need Linux).
 - **The merger and the cleaner are new,** and unrun on a real project.
 - **In Codex,** a person ran the master way on their own product: the role profiles launched, and one order went from its sketch through an independent review to a merge. The lessons of that hour are in `lessons.md`.
-- **The page bundle** (an earlier version, 0.2.8) has served real pages on the author's own test site, for one product. The pictures of that product's screens were taken with the covers of 0.3.4.
+- **The page bundle** (an earlier version, 0.2.8) has served real pages on the author's own test site, for one product. The pictures of that product's screens were taken with 0.4.1.
 - **Written and tested here, not used on a real product yet:** the clerk, the checks' programs, the routes' templates (a Next.js app was built and started with them, against a stand-in of GitHub), GitHub's rules, the release and the urgent lane.
 - **The costs and limits** in `office-background.md` are estimates from list prices, read on 2026-11-29. Check them before relying on them.
 
