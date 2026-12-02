@@ -316,7 +316,4 @@ BEHAVIOUR UNCHANGED means: what a person sees and reads, what a call answers and
 ````
 
 
-**The watcher** comes later, and only with the Office: it reads competitors' public pages once a week and writes each finding as a `proposed` order whose text begins «Watcher finding.». It changes nothing, and no routine ever acts on its findings.
-
----
-
+**The watcher and the improver** only look. The watcher reads a short list of public pages, the improver this product's own record, each once a week at most. What they find becomes a few `proposed` orders and nothing more. Their texts, and how each is started: `watch.md`.

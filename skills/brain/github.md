@@ -385,6 +385,12 @@ gh issue close <n> --repo <R>
 | «what happened today?», «… this week?» | `clerk.mjs meeting daily <R> --dry-run` (or `weekly`): facts only, and nothing is written (`scheduling.md`, 8). Without `--dry-run` it keeps the note on GitHub: only on their word |
 | «give the Brain to an agent» | the repository's address, the commit, and «read `brain/AGENTS.md` first»; for one with no access, the files of `brain/` it needs, cleaned (`checks.md`, 7). Never a sign-in, and the pictures only when they say so |
 | «a new app: …», «go on with the founding» | `founding.md` |
+| goals, rivals, a market, a price; «what can it do today?»; «when can I promise it?» | `business.md` |
+| «is this worth building?», «find out first» | a mission that looks before anyone builds: questions.md, 10 |
+| «I talked to a member», «what do I ask them?» | the eight questions, and one `proposed` order for each finding: questions.md, 11 |
+| «what changed out there?», «run the watcher» | `watch.md`, 2 |
+| «what keeps going wrong?», «run the improver» | `watch.md`, 4 |
+| «use another model for the checker», «is the new model better?» | `bake-off.md` |
 | «remember that …», «what do we know about …?» | `folder.md`, 4 |
 | «this skill is wrong», «the office should …» | a rule of this product goes into `brain/decisions/`, now. One for every product: `CONTRIBUTING.md` of the skill's repository, on their word |
 

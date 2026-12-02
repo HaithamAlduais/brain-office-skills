@@ -33,7 +33,7 @@ The master (SKILL.md) names each one again at the step where it bites.
 - **A person's words never go inside a command's quotes.** They go through a file, because a quote, a backtick or `$(…)` in them would run.
 - **«Checked at phone width» is a look at the built screen at 390**, never the reading of one component, because the phone layout is often built apart from the desktop one.
 - **No checks at all is said plainly.** A head with 0 statuses and 0 check runs is «No checks ran here: <sha>», and it is merged only on a yes given after that.
-- **The cheapest that works first.** Start on the sign-in or plan the person already holds; move a role to a paid model only after it wins the bake-off for that role, because a model is adopted by numbers, never by its reputation.
+- **The cheapest that works first.** Start on the sign-in or plan the person already holds; move a role to a paid model only after it wins the bake-off for that role (`bake-off.md`), because a model is adopted by numbers, never by its reputation.
 
 ## More, each learned the hard way
 

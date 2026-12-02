@@ -26,6 +26,9 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 | `office-background.md` | the person says «set up the office»: a background office in this app, or in Hermes |
 | `gates.md` | you set up GitHub; before every merge; a pull request the office did not open |
 | `release.md` | an order is on test (section 2); the person asks for a release; live is broken |
+| `business.md` | goals, rivals, a market |
+| `watch.md` | the watcher, the improver |
+| `bake-off.md` | another model for a role |
 | `lessons.md` | every rule learned, with its reason |
 
 `brain-ui/` is the page bundle, `clerk/` and `checks/` hold programs, `routes/`, `templates/` and `hooks/` what is copied into a product, `hermes/` the office as a Hermes plugin.
