@@ -15,7 +15,7 @@ This installs the skill `brain` into the current project, with its parts beside 
 Say what you want. The session reading the skill is the **master** from the start.
 
 - **No Brain in the project yet:**
-  1. It says so in one line, and asks you three things: an existing app or a new one, your test and live branches, and where the test site is.
+  1. It says so in one line, reads the project, and shows what it decided from it in one table you may correct: an existing app or a new one, the branches, the test site, the roles. It asks at most three questions, only where it would have to guess.
   2. It sets up GitHub: the default branch, 23 labels made beside any of your own, and the issue form.
   3. It writes the `brain/` folder from the real project. For a new app, it walks you through founding first.
   4. It lays down the `/brain` pages for Next.js, kept off the live site by a build guard.
@@ -56,7 +56,7 @@ A team's own issues and labels are never touched: the office works only on issue
 | `office-background.md` | the background office in Claude Code, Codex or Hermes |
 | `release.md` | trying what is on test, and taking it to live |
 | `lessons.md` | every rule learned, with its reason |
-| `brain-ui/` | the page bundle, version 0.5.0 |
+| `brain-ui/` | the page bundle, version 0.5.1 |
 | `hooks/` | what a new session in the product is told first |
 | `hermes/` | the office as a Hermes plugin |
 | `tests/` (beside `skills/`, not installed) | the skill's own tests: `node --test tests/*.test.mjs` |

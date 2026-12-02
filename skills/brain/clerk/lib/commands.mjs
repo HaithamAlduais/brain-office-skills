@@ -349,10 +349,13 @@ export function waitingSketch(t) {
 // that begins on a later day, is not here). One whose branch or open pull request is there says so.
 // No new sketch while `sketchLimit` of them wait for a person, and none while too many orders come back
 // (the stop rule): a sketch that was shown before is mended all the same. One sent back twice is not drawn
-// again: it is shaped again with its writer first.
+// again: it is shaped again with its writer first. A founding is no job: its founder writes it with its person.
 export function nextForOffice(github, view, repo, login) {
   const v = view.views.find((x) => lower(x.repo) === lower(repo));
-  const free = inOrder(v.tasks).filter((t) => t.kind === "office" && !t.plan.repeat && t.plan.begins <= view.today && (!login || lower(t.author) === lower(login)));
+  const all = inOrder(v.tasks).filter((t) => t.kind === "office" && !t.plan.repeat && t.plan.begins <= view.today && (!login || lower(t.author) === lower(login)));
+  const founds = (t) => t.labels.some((l) => lower(l) === "kind:found");
+  const founding = all.filter((t) => founds(t) && ["office", "building"].includes(t.plan.class));
+  const free = all.filter((t) => !founds(t));
   const build = free.filter((t) => t.plan.class === "building" && t.stage === "accepted");
   const turn = free.filter((t) => t.plan.class === "office");
   const again = turn.filter(shapeAgain);
@@ -366,12 +369,12 @@ export function nextForOffice(github, view, repo, login) {
   const now = sketch.filter((t) => !stop || !first(t));
   const jobs = [...build.map((task) => ({ job: "build", task })), ...now.map((task) => ({ job: "sketch", task }))];
   const begun = jobs.length ? github.begun(v.repo) : [];
-  const kinds = { build: "build|fix|clean", sketch: "sketch|found" };
+  const kinds = { build: "build|fix|clean", sketch: "sketch" };
   for (const j of jobs) {
     const hit = begun.find((b) => new RegExp(`^(?:${kinds[j.job]})/${j.task.number}(?:-|$)`).test(b.branch));
     j.begun = hit ? (hit.pull ? `pull request #${hit.pull} (${hit.branch})` : `the branch ${hit.branch}`) : null;
   }
-  return { jobs, held: sketch.length - now.length, waiting, full, back, again };
+  return { jobs, held: sketch.length - now.length, waiting, full, back, again, founding };
 }
 
 const STOP_DAYS = 14;

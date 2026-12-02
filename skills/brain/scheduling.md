@@ -65,6 +65,8 @@ A `Start:` still to come, or `later`, is a reason (`starts 12-10`), not a class:
 
 An order that was begun goes on in both: builds, and sketches that were shown once and came back. «Draw #12 anyway» is the person's word, and you do it.
 
+**A founding (`kind:found`) is never a job to take.** `next` names it apart, because the founder writes it stage by stage with its person (`founding.md`), and no sketcher draws it.
+
 **An order whose sketch was sent back twice is not offered again.** `next` names it apart: the order is wrong, not the drawing. Ask its writer for its smallest form (`questions.md`), write that into the issue, and write the comment `<!-- office:review -->` saying what changed. From then on it is offered like any other. An accept in between starts the count anew.
 
 ### 4. What each label and line does

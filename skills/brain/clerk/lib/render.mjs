@@ -180,7 +180,7 @@ export function weekText(view, repo) {
 }
 
 // `clerk next`: what the office itself can work now, the first first.
-export function nextText(view, repo, { jobs, held, waiting, full, back, again }, login) {
+export function nextText(view, repo, { jobs, held, waiting, full, back, again, founding }, login) {
   const whose = login ? ` written by @${login}` : "";
   const free = jobs.filter((j) => !j.begun).length;
   const lines = [free ? `${repo}: ${free} to work now${whose}, the first first` : `${repo}: nothing to do${whose ? `: no order${whose} is free to work` : ""}`];
@@ -192,11 +192,12 @@ export function nextText(view, repo, { jobs, held, waiting, full, back, again },
   if (held && full) lines.push(`${held} more wait for their sketch: ${waiting} sketches already wait for a person, and the limit is ${view.settings.sketchLimit}`);
   else if (held) lines.push(`${held} more wait for their sketch: ${back.back} of the ${back.judged} orders judged in the last 14 days were sent back (more than ${Math.round(view.settings.sentBackStop * 100)}%), so only what was begun is worked. Find out why they come back first`);
   for (const t of again) lines.push(`${nameIn(t, repo)} ${t.title}: its sketch was sent back twice. Shape the order again with its writer, smaller, before anyone draws it again`, `       ${t.url}`);
+  for (const t of founding) lines.push(`${nameIn(t, repo)} ${t.title}: a founding. Its founder goes on with its person, stage by stage; nobody sketches it`, `       ${t.url}`);
   return lines.join("\n");
 }
 
-export function nextJson(repo, { jobs, held, waiting, back, again }) {
-  return { repo, jobs: jobs.map(({ job, task, begun }) => ({ job, begun, ...one(task) })), sketchesHeld: held, sketchesWaiting: waiting, sentBack: back, shapeAgain: again.map(one) };
+export function nextJson(repo, { jobs, held, waiting, back, again, founding }) {
+  return { repo, jobs: jobs.map(({ job, task, begun }) => ({ job, begun, ...one(task) })), sketchesHeld: held, sketchesWaiting: waiting, sentBack: back, shapeAgain: again.map(one), founding: founding.map(one) };
 }
 
 export function peopleText(view, repo, tasks, heading) {

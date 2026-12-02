@@ -759,6 +759,17 @@ test("next: when too many orders come back no new sketch is started, what came b
   assert.deepEqual(w.writes(), []);
 });
 
+test("next: a founding is named apart and is never a sketch to take, so no routine draws it", () => {
+  const w = world({ issues: [issue(1, { labels: ["office", "not-ready", "kind:found", "prio:1"] }), issue(2, { labels: ["office", "not-ready"] })] });
+  const out = w.run(["next", REPO, "--no-pass"]).out;
+  assert.match(out, /^owner\/trial: 1 to work now/);
+  assert.deepEqual(out.split("\n").filter((l) => /^(build|sketch) /.test(l)).map((l) => l.slice(0, 9)), ["sketch #2"]);
+  assert.match(out, /\n#1 Task 1: a founding\. Its founder goes on with its person/);
+  const j = JSON.parse(w.run(["next", REPO, "--no-pass", "--json"]).out)[0];
+  assert.deepEqual([j.jobs.map((t) => t.id), j.founding.map((t) => t.id)], [["owner/trial#2"], ["owner/trial#1"]]);
+  assert.deepEqual(w.writes(), []);
+});
+
 test("an after that names an issue this session may not read waits, and stops nothing", () => {
   const w = world({ issues: [issue(1, { labels: ["office", "ready"], comments: [{ author: "owner", body: "after elsewhere/x#3", createdAt: "2026-11-28T08:00:00Z" }] }), issue(2, { labels: ["office", "ready"] })] });
   const r = w.run(["pass", REPO]);

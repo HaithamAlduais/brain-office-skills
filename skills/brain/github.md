@@ -207,7 +207,7 @@ gh api repos/<R>/pulls -F title=@title.txt -F body=@pr.md -f head=sketch/<n>-<sh
 
 - The pull request's body holds `Refs #<n>` and says what it adds. Then link it: 3.8.
 - A person who brings a sketch of their own, or wants to draw it with you: 3.16.
-- **Fresh eyes** read the branch, in a new context each time. A gap: a new round, `round=2`, the same folder. Three reads at most.
+- **Fresh eyes** read the branch, in a new context each time. Gaps go back to the sketcher, never to the person first: a new round, `round=2`, the same folder, and new eyes. Three reads at most. Then it lands with the gaps that are left, and the person decides.
 - **When the eyes say «no gaps», or after the third read, it lands on test at once, before the person accepts.** It is a **record**: a pull request that holds nothing but one order's own folder. The person's yes is not asked for it, because it changes nothing of the product, and the link you send them opens only when it has landed. Merge a record only when all three hold:
   - its files are only under `brain/orders/<n>/` (the records that are no sketch: only those of `gates.md`, 2): `gh api repos/<R>/pulls/<pr>/files --paginate --jq '.[].filename'`;
   - it adds no link: `git diff --raw origin/<test>...origin/<branch>` shows no mode `120000`;
@@ -277,7 +277,7 @@ Reason for 2 and 3: without them a builder builds a thing the person never said 
   1. Write a comment that starts `wrong:` and says what they saw, what they expected, on which screen, and at which width.
   2. Set the label back with `--remove-label ready --add-label not-ready`.
   3. Draw a new round on a new branch, `sketch/<n>-<short>-2`, in the same folder.
-- **«Let us change it together»,** «send #12 to chat»: 3.16. That is a talk, not a send-back.
+- **«Let us change it together»,** «send #12 to chat», «change the sketch of #12»: 3.16. That is a talk, not a send-back.
 - **«On #12, make it …»** after the accept: 3.14.
 - **«Drop #12»,** at any stage before it is on test (after that it is `remove: …`, `release.md`, 2):
   1. One comment with their why, then close it: `gh api -X PATCH repos/<R>/issues/<n> -f state=closed -f state_reason=not_planned`.
@@ -363,7 +363,7 @@ gh issue close <n> --repo <R>
 | «answer #12: 1, 2, the second» | one comment, whole, each answer **written in full** beside its question, then `not-ready`: questions.md, 11 |
 | «accept #12» / «accept #12 v2» | D above |
 | «#12 is wrong: …» | D above, the `wrong:` comment |
-| «send #12 to chat», «let us change the sketch of #12 together» | 3.16: redrawn here until it is right |
+| «send #12 to chat: …» (the sentence `/brain` gives), «change the sketch of #12: …», «let us change the sketch of #12 together» | 3.16: redrawn here until it is right |
 | «I drew it», «here is how it should look», «send it to the office» | 3.16: their own sketch |
 | «go on with #12», on an order someone began | 3.15 |
 | «#12 is right», «#12 back: …», «#12 remove: …» on an order that is on test | `release.md`, 2 |
@@ -518,7 +518,7 @@ Neither is required.
   A collaborator who takes the label off on GitHub has said the same. An order of kind `clean` goes to `accepted`, not `not-ready`: it has no sketch.
 - **«close #<n>»:** close it with one line of why, in kind words when a person wrote it.
 - **Tell the person they are there:** «3 proposed orders wait for a word: #…», with one line each, when they ask what is for them. Never more than that.
-- `"feedback": "signed-in"` in `brain/office.json` makes the words of a signed-in user of the product `not-ready` at once, where the owner wants that. The default is `proposed`.
+- **A feedback button inside the product** is not part of this skill. A product that wants one makes it by an order of its own; what it writes is `proposed` like all words from outside, with the feedback's first line of 3.4.
 
 ### 3.14 A change after the accept, and a fault found after it
 

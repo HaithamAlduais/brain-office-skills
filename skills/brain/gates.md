@@ -51,7 +51,8 @@ What each status is: `checks.md`, 3. All of them `success`, on the head that is 
 
 **A record** writes down what is already so. It adds no link, and its files are only:
 - one order's own folder, `brain/orders/<n>/`: a sketch, a stage, a change after the accept, a dropped order's folder taken out;
-- or what a landing or a sitting leaves behind: `brain/shots/`, `brain/screens.json`, `brain/memory/`, `brain/missions/` (a report), `brain/releases/`, and stages in `order.json` files.
+- or what a landing or a sitting leaves behind: `brain/shots/`, `brain/screens.json`, `brain/memory/`, `brain/missions/` (a report), `brain/releases/`, `brain/found/` (a founding's stages 5 and 6: `founding.md`, 1), and stages in `order.json` files;
+- or `brain/clean.json` alone: how far the cleaner has read (`batch.md`, 3.3).
 
 Look at each picture first: nothing real of any person is on it. One more file, and it is a build, with a build's gate: a reader in `brain/readers/` is code, and `brain/decisions/` is guarded.
 

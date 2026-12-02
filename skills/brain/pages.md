@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.5.0
+cat "$S/brain-ui/VERSION"                    # must print 0.5.1
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,7 +25,7 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.0
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.1
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.0) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.1) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
@@ -318,7 +318,7 @@ The home page's «needs a person», the issues page, and each order's stage and 
 
 **The order of the tasks** (what comes first, and why) is the clerk's, and the page and the clerk must never disagree. So the endpoint computes none: it runs the clerk's own file when it is in the product's repository, the first of `.agents/skills/brain/clerk/order.mjs`, `.claude/skills/brain/clerk/order.mjs` (the skill, committed with the product) and `brain/clerk/order.mjs` (a copy, for a product that does not commit the skill: take a newer one with a newer skill). It gives the clerk the open issues with their comments and the history of their labels, and the settings in `brain/office.json`. Write `"timezone"` there: without it the endpoint's day is UTC's, and the clerk's is the machine's. Without the file, `ordered` is `false`, no task has a place or a reason, and the page says that the order is not computed and groups by stage only.
 
-**The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12 v2 at 4f1c2aa», «change the sketch of #12: …». The commit is the newest that changed the sketch the page shows. It is what the person saw: when the test branch holds a newer sketch, do not write the accept; show them the newer one first (github.md, 3.5 D, 2). «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
+**The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12 v2 at 4f1c2aa», «send #12 to chat: …» (a talk, never a send-back: github.md, 3.16). The commit is the newest that changed the sketch the page shows. It is what the person saw: when the test branch holds a newer sketch, do not write the accept; show them the newer one first (github.md, 3.5 D, 2). «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
 
 **Another framework:** the same answer, from the server, with the same guard, the token read on the server only, a kept answer, a limit. The template is the description.
 
@@ -372,7 +372,7 @@ node brain-ui/brain.mjs sketch 12                                               
 - A sketch made before bundle 0.5.0 has no stamp. Leave an accepted one as it is.
 
 **The files of a component sketch,** in `brain/orders/<n>/`, or in `v1/`, `v2/` where the order leaves a real choice. Copy both from `brain/orders/_form/`:
-- **`data.json`:** `{"states": {"with-data": {…}, "empty": {…}, "loading": {…}, "failed": {…}, "no-permission": {…}, "very-long-text": {…}}, "roles": ["member"]}`. Each state holds the made-up data the screen gets in it. Only the states named there are drawn.
+- **`data.json`:** `{"states": {"with-data": {…}, "empty": {…}, "loading": {…}, "failed": {…}, "no-permission": {…}, "long-text": {…}}, "roles": ["member"]}`. Each state holds the made-up data the screen gets in it. Only the states named there are drawn. Their names are those of github.md, 3.4, the same as in the pictures' names: under another name the order's page never puts a state beside its picture.
 - **`sketch.tsx`:** its default export is a component that gets `{ screen, state, data, lang, dir, role }`, `data` being that state's. It imports the product's kit as the product's pages do, and carries its own words in each language.
 
 **The rules,** which `node brain-ui/brain.mjs check` holds where code can tell:

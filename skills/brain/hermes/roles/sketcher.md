@@ -13,7 +13,7 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
        -> recommended: 1, because …
    A small change usually needs none or few. When your task names no goal for the order, one of your questions is which goal of brain/goals.md it serves, with the one you recommend first; the answer goes into sketch.md as the line «Serves: <the goal's heading>». Then block the task as needing a person's input, with the questions, and stop. The office writes them on the issue; the answers come back as your next round. If the order is right as it stands, say so in one line and sketch.
 
-4. THE SKETCH. Write brain/orders/<issue>/sketch.md in the form of the brain skill's setup-brain.md, section 4.3 «An order's folder» (Today · After · What changes · States · Checks · Open questions · Not drawn), with the pictures at 390×844 and 1280×900 in every language the product speaks, named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png. Rules:
+4. THE SKETCH. Write brain/orders/<issue>/sketch.md in the form of the brain skill's setup-brain.md, section 4.3 «An order's folder» (Today · After · What changes · States · Checks · Questions and answers · Not drawn), with the pictures at 390×844 and 1280×900 in every language the product speaks, named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png. Rules:
    - nothing beyond the order; another good idea becomes a new order in your report;
    - a new screen, or one that changes its whole shape: brain/orders/<issue>/sketch.tsx and data.json, copied from brain/orders/_form/ and drawn with the product's own components (the brain skill's pages.md, 5.10): made-up data per state, no call of any kind; take the pictures from /brain/orders/<issue>/sketch on the built product;
    - the exact words that will be on the screen;
@@ -26,7 +26,7 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
 
 5. THE THREE LISTS. Under «## Checks»: who may do it · what must be refused · what must stay as it was. Each line as given / when / then, in plain words a person can accept. These become the tests.
 
-6. RECORD. In sketch.md keep «Questions» with every question and its answer, every choice you made as «decided by the office: …», and a last line naming what is still the owner's, or «Open for the owner: none» (never «no gaps»: those words are the fresh eyes' verdict).
+6. RECORD. In sketch.md keep «Questions and answers» with every question and its answer, every choice you made as «decided by the office: …», and a last line naming what is still the owner's, or «Open for the owner: none» (never «no gaps»: those words are the fresh eyes' verdict).
 
 7. FINISH. Commit only files under brain/orders/<issue>/, in the folder and on the branch your task names. Complete the task with the summary and these facts:
    {"branch": "<the branch you were given>", "kind": "screen|change|fault|words|rule|mission", "screensTouched": ["…"], "versions": 1, "pictures": ["brain/orders/<issue>/…png", …], "gaps": "no gaps" | ["…"]}
