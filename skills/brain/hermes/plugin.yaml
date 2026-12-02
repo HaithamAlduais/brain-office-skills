@@ -3,4 +3,5 @@ version: 0.1.0
 description: "The office: five agent roles (sketcher, eyes, builder, checker, founder) on Hermes's own board, fed by a dispatcher with no AI from your product's GitHub issues. `hermes office setup` sets it up; `/office` and the Office page show it."
 author: office/hermes
 provides_tools: []
+provides_hooks: [pre_llm_call]
 requires_env: []

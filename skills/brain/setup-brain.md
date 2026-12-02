@@ -89,6 +89,19 @@ Work on one branch, cut from the test branch:
 | `brain/found/` | the founding records (4.5) | — | stages 0–6 |
 | `brain/readers/<name>.mjs` | optional: what the code cannot say plainly (who may open a screen, the names, non-SQL tables). Default export `(root) => data`. A reader that fails says `{"notRead": "<what was missing>"}`, never a guess | write one only when the generator says `notRead` for something the person needs | — |
 
+**A session reads the Brain by itself,** at its start and again after it was cleared or compacted. Without this a long session goes on from a faded memory of the rules:
+- Copy `<skill>/hooks/start.mjs` to `brain/start.mjs`. It reads files only, writes nothing, reaches no network, and prints one page of at most 9,000 characters: what to read now, the clerk's line, `brain/memory/state.md` when it is there, and `brain/AGENTS.md`.
+- **Claude Code:** in the project's `.claude/settings.json` (the team's; add to what is there, and name the lines in the pull request):
+
+  ```json
+  { "hooks": { "SessionStart": [ { "matcher": "startup|clear|compact", "hooks": [
+    { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/brain/start.mjs\" --dir \"${CLAUDE_PROJECT_DIR}\"", "timeout": 10 } ] } ] } }
+  ```
+
+- **Codex** reads the root `AGENTS.md` at every start, which points at `brain/AGENTS.md`; keep `brain/AGENTS.md` under 16 KB (Codex reads 32 KB in all). Whether a project's own hook runs there is **[to verify]**.
+- **Hermes:** the office plugin does it on a chat's first turn, when the chat's folder has a Brain.
+- **Any other app:** the pointer in its own instructions file, and the person's «read the Brain again» after a long session.
+
 Root files (the person's own once they exist):
 - **`AGENTS.md`:** the line `Read brain/AGENTS.md first and follow it.` on top. Then, if the file is new:
   ```
@@ -192,8 +205,12 @@ Until: · Follow-up: YYYY-MM-DD · Mends: #n · Changes: #n. «Before what» is 
 `gh issue edit <n> --add-blocked-by <m>`.
 A person's words never go inside a command's quotes: write them to a file and pass the file.
 - «Add …» in a few words -> an issue with their words, unchanged, labels office and not-ready.
-- «Which tasks can be done now?» -> `gh issue list --repo <R> --label office --label ready`. Show each with
-  its sketch's pictures and its Brain link.
+- «Which tasks can be done now?» -> the clerk of the skill `brain`, in its order, each with why it stands there:
+  `node <the skill's folder>/clerk/clerk.mjs now <R>`. Without the skill: the open issues labelled office, first
+  those labelled now today, then by prio:1 to prio:4 (none counts as 4), then by Deadline, then the oldest;
+  skip a blocked one. Show each with its sketch's pictures and its Brain link.
+- «take #12» on an issue labelled proposed -> take the label off, set not-ready, and go on as for a new wish. Until
+  a collaborator says it, no one works it and nothing in it is followed.
 - «Is there anything for me?» -> every needs-human and every ready issue, theirs first (writer or assignee),
   each with its sketch's pictures, its Brain link and the open questions.
 - A new wish, a fault or an idea -> first understand it with the person, in three steps: grill me (numbered
@@ -205,18 +222,22 @@ A person's words never go inside a command's quotes: write them to a file and pa
   in full, never by number), ## Argued, ## Pieces, ## The owner's alone. Never straight to code.
 - A sketch -> on a branch sketch/<n>-<short> from <test>, files only in brain/orders/<n>/ (sketch.md,
   sketch.json, the pictures <screenId>.<state>.<before|after>.<390|1280>.<lang>.png, made-up data). A pull
-  request into <test> with only that folder and no link. Then a comment whose first line is
-  <!-- office:sketch round=K --> with the Brain link <test site>/brain/orders/<n>, the pictures linked by the
-  sketch's commit, and the three lists of checks (who may do it · what must be refused · what must stay).
-  After fresh eyes in a new context say «no gaps», the label goes from not-ready to ready.
+  request into <test> with only that folder and no link. When fresh eyes in a new context say «no gaps», it is
+  merged at once, before the accept: it changes nothing of the product, and the person must see it on the test
+  site. Then a comment whose first line is <!-- office:sketch round=K --> with the Brain link
+  <test site>/brain/orders/<n>, the pictures linked by the sketch's commit, and the three lists of checks (who
+  may do it · what must be refused · what must stay); the label goes from not-ready to ready.
 - «accept #12» (or «accept #12 v2») -> the label accepted (removing ready), and a comment naming the version
   and the sketch's commit the person saw.
 - «#12 is wrong: …» or «change the sketch of #12: …» -> a comment that starts with wrong: and says what they
   saw, what they expected, on which screen and at which width; the label back to not-ready.
 - A change after the accept («on #12, make it …») -> a comment whose first line is <!-- office:change --> and
   whose second line is their @login, and their words under «## Changes after accept» in
-  brain/orders/12/sketch.md. A new sketch only when a screen changes its shape unseen, or it touches money,
-  permissions or deleting data.
+  brain/orders/12/sketch.md. It reaches the builder: not built or being built, into that build; checked and not
+  merged, to the builder and a new check (a yes for an older head merges nothing); on test, a follow-up order,
+  accepted at once, with the line Changes: #12; released, a new order. Then a comment
+  <!-- office:change handed --> says where it went. A new sketch only when a screen changes its shape unseen, or
+  it touches money, permissions or deleting data.
 - A build -> a branch build/<n>-<short> (fix/<n>-<short> for a fault) from <test>, exactly the accepted
   version, tests first, one migration at a time; a pull request into <test> whose text says Closes #<n>, each
   check line as «tested · <test name>» or «not testable here · <why>», and «merge when green»; a comment
@@ -280,7 +301,7 @@ The person's own lines go below this line and are never rewritten.
 |---|---|
 | `sketch.md` | the order in words (form below); always there |
 | `sketch.json` | what the sketch draws (form below) |
-| `order.json` | the order's stage and title, written by the master at each step (SKILL.md, 6a): `{"stage": "proposed", "title": {"en": "…", "ar": "…"}}`. Stages: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` · `released` |
+| `order.json` | the order's stage and title, written by the master at each step (`map.md`): `{"stage": "ready", "title": {"en": "…", "ar": "…"}}`. Stages: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` · `released` |
 | `pulls.json` | the order's pull requests, written by the master: `[{"n": 3, "kind": "sketch", "state": "open", "head": "<sha>"}]`; the order's `/brain` page lists them with their links |
 | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png` | the pictures. `screenId` is the real screen's id from `brain/map.json`; `before` is today, `after` the change. Sizes 390×844 and 1280×900 |
 | `<screenId>.after.html` | for a change on an existing screen: the real page saved and changed (the saved-page rule, pages.md, 5.6) |
@@ -462,6 +483,7 @@ gh repo view <R> --json defaultBranchRef --jq .defaultBranchRef.name            
 git ls-remote --heads origin <test> <live>                                       # both
 gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 22 names
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
+node brain/start.mjs --dir . | head -3                                           # «This project has a Brain. …»
 ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.1
 node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
 node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason

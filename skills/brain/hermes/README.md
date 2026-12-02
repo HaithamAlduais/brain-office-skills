@@ -37,6 +37,7 @@ In the desktop app, the link `hermes://plugin/install?repo=HaithamAlduais/brain-
 - **What the plugin adds** (in `register(ctx)`, which starts nothing):
   - `hermes office setup | status | undo | lineups`, with `register_cli_command`. It runs in your terminal, so setup can ask you what only you can answer;
   - `/office` in Hermes's chat, with `register_command`;
+  - the Brain's own page on a chat's first turn, when its folder has a Brain, with `register_hook("pre_llm_call", …)`: it runs `start.mjs`, which only reads files **[to verify on a real Hermes: the hook's arguments are from its plugin guide]**;
   - the Office page: `dashboard/manifest.json` with its one route `GET /api/plugins/office/status` (`dashboard/plugin_api.py`), and `desktop/plugin.js` for the desktop app. Both read; neither writes.
 - **What the first `hermes office setup` asks:**
   - your product's repository and its test and live branches;

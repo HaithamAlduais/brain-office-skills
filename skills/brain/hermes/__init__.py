@@ -5,6 +5,7 @@ Installed with ``hermes plugins install HaithamAlduais/brain-office-skills/skill
 * ``hermes office setup | status | undo | lineups`` - the one command that sets the office up on this Hermes home
   (``register_cli_command``: it runs in the person's own terminal, so it may ask what only a person can answer);
 * ``/office`` in Hermes's chat - the office in plain words (``register_command``);
+* the Brain's page on a chat's first turn, when the chat's folder has a Brain (``pre_llm_call``): what to read first;
 * an Office page in the dashboard and the desktop app (``dashboard/`` and ``desktop/``), from the same words.
 
 The work is done by the office's own programs beside this file (``setup.sh``, ``office.mjs``, ``dispatch.mjs``),
@@ -187,8 +188,23 @@ def _slash(raw_args: str = "", **_ctx) -> str:
     return "usage: /office [status] (to set it up, run «hermes office setup» in a terminal)"
 
 
+# -- the Brain on a chat's first turn ------------------------------------------------------------------------------
+def first_turn(is_first_turn: bool = False, **kwargs):
+    """The session-start page of the chat's folder, once. Nothing in a folder with no Brain, nothing for a sub-agent,
+    and nothing at all when it fails: a chat starts without the page rather than with a fault."""
+    if not is_first_turn or kwargs.get("is_subagent"):
+        return None
+    try:
+        page = subprocess.run(["node", str(plugin_dir / "start.mjs"), "--dir", str(Path.cwd())],
+                              capture_output=True, text=True, encoding="utf-8", timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return {"context": page} if page.startswith("This project has a Brain.") else None
+
+
 def register(ctx) -> None:
     ctx.register_cli_command(name="office", help="the office: five agent roles on Hermes's board, fed from GitHub issues",
                              setup_fn=_setup_parser, handler_fn=_cli,
                              description="hermes office setup | status | undo | lineups")
+    ctx.register_hook("pre_llm_call", first_turn)
     ctx.register_command("office", handler=_slash, description="the office in plain words", args_hint="[status]")

@@ -61,7 +61,7 @@ Follow the product's path step by step, on the person's yes at the step that tou
 2. Say what you saw, and what you could not see.
 3. **Hand the person their list:** what only they can look at, because it needs a real sign-in, a real payment or a real user's view. For each line: where to go, as which role, and what they should see.
 4. Write the result into `brain/releases/<YYYY-MM-DD>.md`: done, seen, not seen.
-5. **Bring the map up to date,** in one small pull request into the test branch: the stage `released` in the `order.json` of every order that went live, and the pictures of every screen taken again (`pages.md`, 5.7).
+5. **Bring the map up to date,** by a record's pull request into the test branch (`github.md`, 3.5 C; `map.md`): the stage `released` in the `order.json` of every order that went live, and the pictures of every screen taken again (`pages.md`, 5.7).
 
 ## 7. If something is wrong on live
 
