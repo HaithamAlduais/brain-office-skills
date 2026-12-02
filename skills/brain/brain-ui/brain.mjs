@@ -794,6 +794,20 @@ export async function review(root, { strict = false } = {}) {
 
 export const SIZES = { 390: { width: 390, height: 844 }, 1280: { width: 1280, height: 900 } };
 
+/** The sentences a source file says: each text between quotes, and each text between two tags, whole. */
+export function phrasesOf(source) {
+  const out = new Set();
+  const add = (x) => {
+    const s = x.replace(/\\(["'`\\])/g, "$1").replace(/\s+/g, " ").trim();
+    if (/\p{L}{2,}/u.test(s)) out.add(s);
+  };
+  // without its comments: a quote in one would begin a text that never was
+  const code = source.replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
+  for (const m of code.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\$]|\\.)*)`/g)) add(m[1] ?? m[2] ?? m[3] ?? "");
+  for (const m of code.matchAll(/>([^<>{}]+)</g)) add(m[1]);
+  return out;
+}
+
 /** What the reader names as the product's words and its made-up data, read from the repository's files. */
 export function madeUpOf(root, spec) {
   if (!spec?.words?.length) throw new Error("the signin reader names no word files («madeUp.words»): a picture would show anything");
@@ -802,7 +816,9 @@ export function madeUpOf(root, spec) {
   const words = new Set();
   for (const f of pick(spec.words)) for (const w of (read(join(root, f)) ?? "").match(/\p{L}{2,}/gu) ?? []) words.add(w.toLowerCase());
   const data = pick(spec.data ?? []).map((f) => read(join(root, f)) ?? "").join("\n");
-  return { words: [...words], data, figures: spec.figures !== false, said: `${spec.figures === false ? "figures are covered; " : ""}only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
+  const phrases = new Set();
+  for (const f of pick([...spec.words, ...(spec.code ?? [])])) for (const x of phrasesOf(read(join(root, f)) ?? "")) phrases.add(x);
+  return { words: [...words], data, phrases, figures: spec.figures !== false, said: `${spec.figures === false ? "figures are covered; " : ""}only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
 }
 
 /** Whether a text may be shown as it is in a picture: it is the product's own words (every run of letters is a word
@@ -810,10 +826,12 @@ export function madeUpOf(root, spec) {
  *  Masked whoever wrote them: a person's initials (one to three letters alone), and any run of five or more digits
  *  (a phone, an account, an id; spaces, «+» and «-» between the digits) that the made-up data does not hold. With
  *  `figures: false`, every text with a digit in it too, unless it stands whole in the made-up data and is long enough
- *  to be that and no chance (a certificate's number, not «31»). */
-export function shownAsIs(text, { known, data, figures = true }) {
+ *  to be that and no chance (a certificate's number, not «31»). A text that stands whole in the product's code
+ *  (`phrases`) is shown, whatever is in it. */
+export function shownAsIs(text, { known, data, figures = true, phrases = null }) {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return true;
+  if (phrases?.has(s)) return true;
   if (/^\p{L}{1,3}$/u.test(s)) return false;
   if (!figures && /\p{Nd}/u.test(s)) return s.length >= 8 && data.includes(s);
   const runs = s.match(/\+?\d(?:[\s+-]*\d){4,}/gu) ?? [];
@@ -823,74 +841,76 @@ export function shownAsIs(text, { known, data, figures = true }) {
   return tokens.every((x) => known.has(x.toLowerCase()));
 }
 
-/** In the page: every text (its words, its boxes), every field's value, and every picture or video a person uploaded
- *  (from another origin than the site's), with their boxes. The program decides what to mask (shownAsIs). */
+/** In the page: every text, every field's value and every select's choice, in order; and how many pictures or videos a
+ *  person uploaded (from another origin than the site's). What is found is kept in the page for coverInPage. */
 export function textsOfPage({ origin }) {
-  const box = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
-  // a text is seen only as far as the areas it scrolls in let it: its cover is cut to the same
-  const cut = (node, r) => {
-    let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
-    // what is placed absolutely is not cut by an area that does not place it: cutting its cover there would show it
-    let free = false;
-    for (let el = node.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
-      const c = getComputedStyle(el);
-      if (free && c.position === "static") continue;
-      free = c.position === "absolute";
-      const b = el.getBoundingClientRect();
-      if (/auto|scroll|hidden|clip/.test(c.overflowY)) [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
-      if (/auto|scroll|hidden|clip/.test(c.overflowX)) [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
-      if (c.position === "fixed") break;
-    }
-    return { left, top, right, bottom, width: right - left, height: bottom - top };
-  };
-  // a text under a bar that stays in its place (a phone's bottom menu) is not seen: a cover there would be drawn over the
-  // bar. It is left out only when the bar lies over the whole of it, and the text is no part of the bar.
-  const bars = [...document.querySelectorAll("body *")].filter((el) => getComputedStyle(el).position === "fixed" && getComputedStyle(el).visibility !== "hidden").map((el) => ({ el, r: el.getBoundingClientRect() })).filter((x) => x.r.width && x.r.height);
-  const hidden = (node, r) =>
-    bars.some((b) => {
-      if (b.el.contains(node) || r.left < b.r.left || r.right > b.r.right || r.top < b.r.top || r.bottom > b.r.bottom) return false;
-      const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
-      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
-      const top = document.elementFromPoint(x, y);
-      const c = getComputedStyle(b.el).backgroundColor;
-      return Boolean(top && b.el.contains(top)) && !/^rgba\(.*, 0(\.\d+)?\)$|^transparent$/.test(c);
-    });
+  const kept = { nodes: [], uploaded: [] };
   const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!(n.textContent ?? "").trim()) continue;
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].map((r) => cut(n, r)).filter((r) => r.width > 0 && r.height > 0 && !hidden(n, r)).map(box) });
+    if (!(n.textContent ?? "").trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION)$/.test(n.parentElement?.tagName ?? "")) continue;
+    kept.nodes.push(n);
+    texts.push(n.textContent);
   }
-  for (const el of document.querySelectorAll("input, textarea")) if (el.value) texts.push({ text: el.value, boxes: [box(el.getBoundingClientRect())] });
-  const uploaded = [];
+  for (const el of document.querySelectorAll("input, textarea, select")) {
+    const said = el.tagName === "SELECT" ? [...el.selectedOptions].map((o) => o.textContent).join(" ") : el.value;
+    if (!said) continue;
+    kept.nodes.push(el);
+    texts.push(said);
+  }
   for (const el of document.querySelectorAll("img, video, [style*='background-image']")) {
     const src = el.currentSrc || el.src || (getComputedStyle(el).backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "");
-    if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) uploaded.push(box(el.getBoundingClientRect()));
+    if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) kept.uploaded.push(el);
   }
-  return { texts, uploaded };
+  window.__brainTexts = kept;
+  return { texts, uploaded: kept.uploaded.length };
 }
 
-/** In the page: a grey box over each of these boxes. Returns how many were drawn. */
-export function drawMasks(boxes) {
-  let n = 0;
-  for (const r of boxes) {
-    if (r.width < 1 || r.height < 1) continue;
-    const el = document.createElement("div");
-    el.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:#9aa8a1;border-radius:3px;z-index:2147483647;pointer-events:none`;
-    document.documentElement.append(el);
-    n += 1;
+/** In the page: covers these texts (by their place in the list) and every uploaded picture, each where it stands: its
+ *  own letters turn into a grey bar, so what hides a text (a menu over it, the end of an area that scrolls) hides its
+ *  cover too, and nothing is drawn over anything else. Returns how many were covered. */
+export function coverInPage({ which, grey }) {
+  const { nodes, uploaded } = window.__brainTexts;
+  const set = (el, styles) => {
+    for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, "important");
+  };
+  const bar = { background: grey, color: "transparent", "-webkit-text-fill-color": "transparent", "text-shadow": "none", "text-decoration": "none" };
+  for (const i of which) {
+    const n = nodes[i];
+    if (n.nodeType === 1) {
+      set(n, bar);
+      continue;
+    }
+    const at = n.parentElement;
+    if (!at) continue;
+    if (at.namespaceURI !== "http://www.w3.org/1999/xhtml") {
+      // a drawing's own text cannot hold an element: it is not drawn, and a bar of the drawing stands in its place
+      const text = at.closest("text") ?? at;
+      const b = text.getBBox?.();
+      if (b?.width && text.style.visibility !== "hidden") {
+        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        for (const [k, v] of Object.entries({ x: b.x, y: b.y, width: b.width, height: b.height, rx: b.height / 6, fill: grey })) r.setAttribute(k, v);
+        if (text.getAttribute("transform")) r.setAttribute("transform", text.getAttribute("transform"));
+        text.after(r);
+      }
+      set(text, { visibility: "hidden" });
+      continue;
+    }
+    const cover = document.createElement("brain-cover");
+    set(cover, { all: "unset", ...bar, "border-radius": "3px", "-webkit-box-decoration-break": "clone", "box-decoration-break": "clone" });
+    n.replaceWith(cover);
+    cover.append(n);
   }
-  return n;
+  for (const el of uploaded) set(el, /^(IMG|VIDEO)$/.test(el.tagName) ? { "object-fit": "none", "object-position": "-99999px -99999px", background: grey } : { "background-image": "none", "background-color": grey });
+  return which.length + uploaded.length;
 }
 
-/** Masks a page: every text not shown as it is, and every uploaded picture. Returns how many boxes were drawn. */
+/** Covers a page: every text not shown as it is, and every uploaded picture. Returns how many were covered. */
 export async function maskAllButMadeUp(page, madeUp, origin) {
   const known = new Set(madeUp.words);
-  const { texts, uploaded } = await page.evaluate(textsOfPage, { origin });
-  const boxes = [...texts.filter((x) => !shownAsIs(x.text, { known, data: madeUp.data, figures: madeUp.figures })).flatMap((x) => x.boxes), ...uploaded];
-  return page.evaluate(drawMasks, boxes);
+  const { texts } = await page.evaluate(textsOfPage, { origin });
+  const which = texts.flatMap((x, i) => (shownAsIs(x, { known, data: madeUp.data, figures: madeUp.figures, phrases: madeUp.phrases }) ? [] : [i]));
+  return page.evaluate(coverInPage, { which, grey: "#9aa8a1" });
 }
 export const shotName = (id, role, width, lang) => `${id}.${role}.${width}.${lang}.png`;
 

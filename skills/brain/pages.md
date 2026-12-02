@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.3.3
+cat "$S/brain-ui/VERSION"                    # must print 0.3.4
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the route file below, the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.3.3) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.3.4) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made.
 
 ### 5.2 The pages' data, and the map
@@ -258,6 +258,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
 export const madeUp = {
   words: ["app/"],            // the files that hold the product's own words; a folder ends in "/"
   data: ["tests/seed.sql"],   // the files that hold its made-up test data
+  code: [/^src\/.*\.tsx?$/], // code whose own sentences may be shown, each only whole (a help page, a list of questions)
   figures: false,             // cover every number too (sales, balances): leave it out where the numbers are made up
 };
 export const format = "jpeg"; // or "png"

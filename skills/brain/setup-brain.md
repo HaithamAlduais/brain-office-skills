@@ -499,7 +499,7 @@ git ls-remote --heads origin <test> <live>                                      
 gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 22 names
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
 node brain/start.mjs --dir . | head -3                                           # «This project has a Brain. …»
-ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.3
+ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.4
 node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
 node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason
 git diff --raw origin/<test>...HEAD | grep -c 120000                             # 0
