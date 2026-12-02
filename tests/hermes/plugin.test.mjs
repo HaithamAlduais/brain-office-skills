@@ -14,6 +14,6 @@ describe("the office's Hermes plugin", () => {
   it("register() adds `hermes office` and `/office`; setup makes the settings from the answers and runs setup.sh; undo forgets only what it made", { skip: !python && "no Python here (the plugin runs in Hermes's own Python)" }, () => {
     const r = spawnSync(python, ["-m", "unittest", "-v", "plugin_test"], { encoding: "utf8", cwd: HERE, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
     assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-    assert.match(r.stderr, /Ran 7 tests/);
+    assert.match(r.stderr, /Ran 8 tests/);
   });
 });

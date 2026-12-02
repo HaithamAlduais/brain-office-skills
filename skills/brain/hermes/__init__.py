@@ -99,6 +99,8 @@ def _setup(args) -> int:
         db = "no" if args.no_database else _ask("Does the product keep a database? (yes/no: a build that changes it is never merged by the office)", "yes")
         no_db = db.strip().lower() == "no"  # the whole word: anything else keeps the database stop
         own = args.own_account or _ask("Is the GitHub login this machine's gh holds an account of the office's own, that no person uses? (yes/no)", "no").lower().startswith("y")
+        owner = args.plan_owner or ("" if args.shared_key else _ask("Whose orders run on it? The GitHub login of the plan's or key's owner (Enter: the login gh holds here). «all» only on a key that bills by use", ""))
+        shared = args.shared_key or owner.strip().lower() == "all"
         lineup = args.lineup
         if not lineup:
             ups = _lineups()
@@ -111,7 +113,7 @@ def _setup(args) -> int:
             print(f"would make: {settings_file()} from the line-up «{lineup}» for {repo} (test {test}, live {live}; its answers are checked for a key's shape when it runs)")
         else:
             made = office_mjs("init", "--repo", repo, "--test", test, "--live", live, "--lineup", lineup, "--hermes", _hermes(), "--checks", checks,
-                              "--checks-files-only", ",".join(files), *(["--own-account"] if own else []), *(["--no-database"] if no_db else []),
+                              "--checks-files-only", ",".join(files), *(["--own-account"] if own else []), *(["--shared-key"] if shared else ["--plan-owner", owner] if owner else []), *(["--no-database"] if no_db else []),
                               *(["--database-files", args.database_files] if args.database_files else []),
                               *(["--login", args.login] if args.login else []), *(["--files-from", args.files_from] if args.files_from else []), timeout=120)
             print((made.stdout + made.stderr).strip())
@@ -173,6 +175,8 @@ def _setup_parser(sub) -> None:
     p.add_argument("--no-database", action="store_true", help="the product keeps no database (else a build that changes one waits for a person)")
     p.add_argument("--database-files", help="more places the product's database changes live, a,b")
     p.add_argument("--own-account", action="store_true", help="the GitHub login gh holds here is an account of the office's own, no person's")
+    p.add_argument("--plan-owner", help="the GitHub login whose orders run: the plan's or key's owner (default: the one gh holds, when it is a person's)")
+    p.add_argument("--shared-key", action="store_true", help="everybody's orders run: only on a key that bills by use, with a monthly limit")
     p.add_argument("--files-from", help=argparse.SUPPRESS)
     p.add_argument("--login", help="the GitHub login the office writes as (default: the one gh holds)")
     p.add_argument("--image", help="the roles' Docker image (default: Hermes's own)")

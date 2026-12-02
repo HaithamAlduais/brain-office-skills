@@ -23,14 +23,14 @@ function checked(o, builds) {
     o.say(n, "<!-- office:sketch round=1 -->\nThe sketch is ready.", { author: "the-office", assoc: "OWNER" });
     o.stage(n, "accepted");
   }
-  o.pass();
+  { const r = o.pass(); assert.equal(r.status, 0, r.said); }
   const heads = {};
   for (const [n, files] of Object.entries(builds)) {
     const b = o.task(`[office ${REPO}#${n} build 1]`);
     heads[n] = o.commit(o.folderOf(b), files);
     o.complete(b.id, "built", { branch: b.branch, head: heads[n], prTitle: `#${n}`, prBody: "b" });
   }
-  o.pass();
+  { const r = o.pass(); assert.equal(r.status, 0, r.said); }
   for (const n of Object.keys(builds)) o.complete(o.task(`[office ${REPO}#${n} check 1]`).id, "yes", YES(heads[n]));
   return Object.fromEntries(Object.entries(heads).map(([n, head]) => [n, { issue: Number(n), head, pr: o.pulls().find((p) => p.headRef.startsWith(`build/${n}-`)).number }]));
 }
@@ -118,7 +118,8 @@ describe("the merger: what the checker passed, landed together", () => {
     const o = at({ merger: "01:00" });
     try {
       const b = checked(o, { 7: { "README.md": "seven\n" }, 8: { "README.md": "eight\n" } });
-      o.pass();
+      const first = o.pass();
+      assert.equal(first.status, 0, first.said);
       const t = o.task(`[office ${REPO} batch `);
       const land = trial(o, t, [b[7]]);
       assert.throws(() => git(o.folderOf(t), "merge", "--no-edit", `refs/office/pr/${b[8].pr}`), "they conflict");
@@ -133,7 +134,7 @@ describe("the merger: what the checker passed, landed together", () => {
       assert.match(notes(o, "batch")[0], /^office note: landed #7 \(pull request #\d+\); back to the builder, crossing another: #8 \(pull request #\d+\); not looked at: the settings name no test site$/);
       o.pass();
       const b2 = o.task(`[office ${REPO}#8 build 2]`);
-      assert.match(b2.body, /The checker passed your build, and it crosses another one that is on test now/);
+      assert.match(b2.body, /Your build crosses another one that is on test now/);
       assert.doesNotMatch(b2.body, /The checker said no/);
       const dir = o.folderOf(b2);
       assert.equal(git(dir, "rev-parse", "refs/office/test"), git(o.origin, "rev-parse", "test"), "the test branch as it is now, in the builder's folder");

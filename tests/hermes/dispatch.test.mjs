@@ -240,7 +240,7 @@ describe("the office's dispatcher", () => {
       o.pass();
       const pr = o.pulls().find((p) => p.headRef === b.branch);
       assert.deepEqual([pr.base, pr.head, pr.merged], ["test", head, false]);
-      assert.match(pr.body, /^what was built\n\nOrder: #7 · built by the office/);
+      assert.match(pr.body, /^what was built\n\nScreens touched: none\n\nOrder: #7 · built by the office/);
       assert.ok(markersOf(o.issue(7)).includes("<!-- office:build round=1 -->"));
       const c = o.task(`[office ${REPO}#7 check 1]`);
       assert.deepEqual([c.assignee, c.parents, c.maxRuntime], ["checker", [b.id], "1h"]);
@@ -252,7 +252,7 @@ describe("the office's dispatcher", () => {
       assert.equal(c.created_by, "office-dispatch");
       o.complete(c.id, "checked", { head, checks: [{ context: "office/lint", state: "passed", description: "0 problems" }, { context: "office/unit", state: "passed", description: "12 of 12" }], verdict: "yes", serves: "Members find their work", findings: "Nothing found." });
       o.pass();
-      assert.deepEqual(Object.fromEntries(Object.entries(o.statuses(head)).map(([k, v]) => [k, v.state])), { "office/lint": "success", "office/unit": "success", "office/verdict": "success" });
+      assert.deepEqual(Object.fromEntries(Object.entries(o.statuses(head)).map(([k, v]) => [k, v.state])), { "office/lint": "success", "office/one-change": "success", "office/unit": "success", "office/verdict": "success" });
       assert.equal(o.pull(pr.number).merged, true);
       assert.equal(o.onOrigin("test", "src/list.js"), "keep the filter");
       const issue = o.issue(7);

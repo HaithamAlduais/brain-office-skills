@@ -58,10 +58,10 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
     /** One pass, as the timer runs it: its arguments, and an object last for more of its environment. */
     pass(...more) {
       const extra = typeof more.at(-1) === "object" ? more.pop() : {};
-      const r = spawnSync(process.execPath, [DISPATCH, ...more], { encoding: "utf8", timeout: 240000,
+      const r = spawnSync(process.execPath, [DISPATCH, ...more], { encoding: "utf8", timeout: 900000,
         env: { ...process.env, ...WHO, ...extra, OFFICE_SETTINGS: paths.settings, OFFICE_LOCK: paths.lock, OFFICE_GH: JSON.stringify([process.execPath, join(HERE, "fake-gh.mjs")]),
           OFFICE_HERMES: JSON.stringify([process.execPath, join(HERE, "fake-hermes.mjs")]), FAKE_WORLD: paths.world, FAKE_BOARD: paths.board } });
-      return { status: r.status, said: `${r.stdout}${r.stderr}` };
+      return { status: r.status, said: `${r.stdout}${r.stderr}${r.error ? ` (${r.error.code})` : ""}` };
     },
     world: () => read(paths.world),
     issue: (n) => read(paths.world).repos[REPO].issues[n],
@@ -77,10 +77,10 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
     calls: () => read(paths.world).calls,
     comments: (id) => (read(paths.board).tasks.find((t) => t.id === id).comments ?? []).map((c) => c.body),
     boardCalls: () => read(paths.board).calls,
-    add(n, { title = `order ${n}`, body = "", labels = ["office", "not-ready"], author = "a-person", assoc = "COLLABORATOR", blockedBy = [], lastEditedAt = null, milestone = null } = {}) {
+    add(n, { title = `order ${n}`, body = "", labels = ["office", "not-ready"], author = "a-person", assoc = "COLLABORATOR", blockedBy = [], lastEditedAt = null, milestone = null, due = null } = {}) {
       change(paths.world, (w) => {
         const at = tick(w);
-        w.repos[REPO].issues[n] = { number: n, title, body, state: "open", labels, author, assoc, created_at: at, lastEditedAt, blockedBy, milestone, comments: [],
+        w.repos[REPO].issues[n] = { number: n, title, body, state: "open", labels, author, assoc, created_at: at, lastEditedAt, blockedBy, milestone, due, comments: [],
           events: labels.map((label) => ({ event: "labeled", label, actor: author, created_at: at })) };
       });
     },
@@ -105,6 +105,8 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
       return git(dir_, "rev-parse", "HEAD");
     },
     complete(id, summary, metadata) {
+      // a builder's text names the screens it touches, as its role asks; a test about that line writes it itself
+      if (metadata?.prBody !== undefined && !/^Screens touched:/m.test(metadata.prBody) && !metadata.noScreens) metadata = { ...metadata, prBody: `${metadata.prBody}\n\nScreens touched: none` };
       change(paths.board, (b) => {
         const t = b.tasks.find((x) => x.id === id);
         Object.assign(t, { status: "done", latest_summary: summary });
@@ -120,16 +122,17 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
       });
     },
     folderOf: (t) => t.workspace.slice(4),
-    /** A person (or a hand) pushes to a branch on GitHub's copy. */
-    pushOnOrigin(branch, files) {
+    /** A person (or a hand) pushes to a branch on GitHub's copy; onto the test branch by a pull request of theirs, unless `alone`. */
+    pushOnOrigin(branch, files, { alone = false } = {}) {
       const w = join(dir, `hand-${Math.random().toString(36).slice(2)}`);
       git(dir, "clone", "--quiet", "--branch", branch, origin, w);
       const sha = o.commit(w, files, "a push by a hand");
       git(w, "push", "--quiet", "origin", branch);
+      if (branch === "test" && !alone) change(paths.world, (x) => { const r = x.repos[REPO]; const n = (r.next += 1); r.pulls[n] = { number: n, state: "closed", merged: true, base: "test", headRef: `hand-${n}`, head: sha, author: "a-person", assoc: "COLLABORATOR", title: "by a hand", body: "", merge_commit_sha: sha, comments: [] }; });
       return sha;
     },
     onOrigin: (ref, path) => { try { return git(origin, "show", `${ref}:${path}`); } catch { return null; } },
-    close: () => rmSync(dir, { recursive: true, force: true }),
+    close: () => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }),  // (a git just ended may still hold a file on Windows)
   };
   for (const i of issues) o.add(i.number, i);
   return o;

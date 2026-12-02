@@ -1,5 +1,6 @@
 {
   "officeLogin": "YOUR-GITHUB-LOGIN",
+  "planOwner": "YOUR-GITHUB-LOGIN",
   "timezone": "UTC",
   "sketchLimit": 7,
   "sentBackStop": 0.30,
