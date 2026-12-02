@@ -60,20 +60,36 @@ export function spentIn(events, createdAt, now) {
   return spent;
 }
 
-// How often the task was sent back: `not-ready` put on while `ready` or `accepted` was on, and
-// each trusted «office:verdict no». Each with its moment.
+// How often the task was sent back: `not-ready` put on when the stage was `ready` or `accepted` (the old
+// label taken off before or after), and each trusted «office:verdict no». Each with its moment and the stage.
 export function sendBacks(events, marks) {
   const out = [];
-  const on = new Set();
+  let was = null;
   for (const e of [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
-    if (!STAGES.includes(e.label)) continue;
-    if (e.type === "labeled") {
-      if (e.label === "not-ready" && (on.has("ready") || on.has("accepted"))) out.push({ at: e.at, kind: "sketch" });
-      on.add(e.label);
-    } else on.delete(e.label);
+    if (e.type !== "labeled" || !STAGES.includes(e.label)) continue;
+    if (e.label === "not-ready" && (was === "ready" || was === "accepted")) out.push({ at: e.at, kind: "sketch", from: was });
+    was = e.label;
   }
   for (const m of marks) if (m.name === "verdict" && /^no\b/.test(m.args)) out.push({ at: m.at, kind: "build" });
   return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+// Its sketch was sent back twice, and nobody shaped the order again since: it was not accepted, and no
+// `office:review` asked a person for it. A change of an accepted order is no send-back of its sketch.
+export function shapeAgain(t) {
+  const since = Math.max(0, Date.parse(lastLabelled(t, "accepted")) || 0, ...t.marks.filter((m) => m.name === "review").map((m) => Date.parse(m.at)));
+  return sendBacks(t.events, t.marks).filter((b) => b.kind === "sketch" && b.from === "ready" && Date.parse(b.at) > since).length >= 2;
+}
+
+// When a label was last put on (since a moment); null when it was not.
+export function lastLabelled(task, label, sinceMs = null) {
+  let at = null;
+  for (const e of task.events) {
+    if (e.type !== "labeled" || e.label !== label) continue;
+    if (sinceMs != null && Date.parse(e.at) < sinceMs) continue;
+    if (!at || Date.parse(e.at) > Date.parse(at)) at = e.at;
+  }
+  return at;
 }
 
 const nodesOf = (c) => (Array.isArray(c) ? c : c && Array.isArray(c.nodes) ? c.nodes : []).filter(Boolean);
