@@ -84,6 +84,7 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
    - every state: with data, empty, first time, loading, failed, no permission, very long text, right to left;
    - number every change on the picture, and write each as «where exactly · what changes»;
    - a picture of a real screen must BE the real screen: if the test site showed you another page (sign-in, no permission), throw the picture away and say so;
+   - for a change on a screen that is there, begin from the saved page (node brain-ui/brain.mjs snap <issue> <screen id>) and end with node brain-ui/brain.mjs sketch <issue>: mend what it says, and hand back its lines;
    - list the screens you touch; if an open order already touches one of them, say so and stop;
    - one version; two or three (brain/orders/<issue>/v1/, v2/, v3/) only when the order leaves a real choice of look or flow, each with one line on how it differs.
 

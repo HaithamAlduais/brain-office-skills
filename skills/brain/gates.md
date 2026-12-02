@@ -41,6 +41,7 @@ What each status is: `checks.md`, 3. All of them `success`, on the head that is 
 |---|---|---|
 | **a sketch, or a record** (below) | `secret-scan`, `brain` where the product has the pages, then `verdict` with «sketch: no build» | the office, at once (`github.md`, 3.5 C) |
 | **a build or a fix** | each check the product has, `secret-scan`, `text-scan`, `one-change`, `verdict` | the office, on the yes of `github.md`, 3.5 G |
+| **a newer bundle of the pages** (`pages.md`, 5.11) | as a build, without `one-change` | the office, on the checker's yes and the person's |
 | **one that touches a guarded path** (section 3) | the same | **the owner, by their own hand,** green or not |
 | **a person's, with no order** | one check of its head (section 6) | its author; the office only when its text says `merge when green` |
 | **an outsider's** | nothing runs before a person's word (section 6) | a person |

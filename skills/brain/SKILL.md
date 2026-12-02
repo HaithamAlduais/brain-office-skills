@@ -66,7 +66,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
    4. Take the pictures and name the screens (`map.md`), then show the closing check (`setup-brain.md`, section 7).
    5. **Then go on with their order in the same sitting.**
    6. **A new app with no code yet:** the Brain is stage 0. Go on by `founding.md`: one order of kind `found`, questions in rounds, no product code before stage 5.
-3. **Brain there:** read `brain/memory/state.md` when there is one (a claim: GitHub is right when they differ), then go to the order (section 5). **One that was begun** is taken up where its labels, markers, branches and pull requests say it stands (`github.md`, 3.15), never from the start. «Work now» writes nothing into the product to start: no role files, no guide.
+3. **Brain there:** read `brain/memory/state.md` when there is one (a claim: GitHub is right when they differ), then go to the order (section 5). **One that was begun** is taken up where its labels, markers, branches and pull requests say it stands (`github.md`, 3.15), never from the start. `brain-ui/VERSION` older than the skill's: offer `pages.md`, 5.11, once. «Work now» writes nothing into the product to start: no role files, no guide.
 4. **«What can be done now?», «is there anything for me?», «why is #12 there?»:** `node <skill>/clerk/clerk.mjs now <R> [--for <their login>]` (`scheduling.md`). Run it at the start of a sitting too, and say in a line or two what waits for them. **No order named:** `… next <R>`, and take the first («begun already»: 3 above). Which order is next is computed, never guessed, and never simply the oldest.
 5. **«Set up the office»:** section 7. **«Release», «put it live»:** `release.md`.
 
@@ -130,7 +130,7 @@ Show this table, recommend «work now» to begin, and set up whichever the perso
 - **Stage labels**, exactly one on an open order: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test`.
 - **Kinds:** `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:clean` · `kind:found`.
 - **Markers** (a comment's first line, `<!-- office:… -->`; the second names the person it waits for, `@<login>`): `status` · with `round=N`: `questions`, `sketch`, `build`, `verdict yes|no|human`, `crossed` · `on-test` · `review` · `change` · `change handed` · `look`.
-- **Branches:** `sketch/`, `build/`, `fix/`, `found/`, `clean/` or `record/`, then `<n>-<short>`; and `b/the-brain`.
+- **Branches:** `sketch/`, `build/`, `fix/`, `found/`, `clean/` or `record/`, then `<n>-<short>`; `b/the-brain`, `b/brain-ui-<version>`.
 
 ## 9. The five rules
 

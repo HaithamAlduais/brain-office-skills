@@ -107,7 +107,7 @@ Work on one branch, cut from the test branch:
 | `brain/orders/<n>/` | an order's sketch (4.3) | — | stage 4 (first screens) |
 | `brain/checks.json` | the product's own commands: the setup, and one for each check (`checks.md`, 2) | the manifest and what the team runs; prove it once with `node <skill>/checks/run.mjs --list` and one run | stage 5 |
 | `brain/orders/_form/` | the form of a component sketch, `sketch.tsx` and `data.json`. Never an order, never deleted: the build needs it (`pages.md`, 5.3) | written with the routes | stage 3 |
-| `brain/screens.json` | each screen's name in each language, a made-up sample for its parameters, its states, what it waits for (`pages.md`, 5.7) | each screen's own heading and menu words | stage 4 |
+| `brain/screens.json` | each screen's name in each language, a made-up sample for its parameters, its states, what it waits for (`pages.md`, 5.7); and under `modules` each module's name in each language | each screen's own heading and menu words | stage 4 |
 | `brain/shots/` | `<screenId>.<role>.<390\|1280>.<lang>.png`, each with a same-name `.json` record (4.3) | `node brain-ui/brain.mjs shots --site` against the test site | stage 5 |
 | `brain/missions/<n>.md` | the report of an order of kind `mission` | — | — |
 | `brain/found/` | the founding records (`founding.md`) | — | stages 0–6 |
@@ -361,7 +361,7 @@ The person's own lines go below this line and are never rewritten.
 |---|---|
 | `sketch.md` | the order in words (form below); always there |
 | `sketch.json` | what the sketch draws (form below) |
-| `order.json` | the order's stage and title, written by the master at each step (`map.md`): `{"stage": "ready", "title": {"en": "…", "ar": "…"}}`. Stages: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` · `released` |
+| `order.json` | the order's stage and title, written by the master at each step (`map.md`): `{"stage": "ready", "title": {"en": "…", "ar": "…"}}`. From the accept on it holds `"accepted": {"v": 1, "at": "<commit>"}`, and from the build on `"checks"`, one line for each accepted check (github.md, 3.5 D and E). Stages: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` · `released` |
 | `pulls.json` | the order's pull requests, written by the master: `[{"n": 3, "kind": "sketch"}]`, no head and no state (`github.md`, 3.8); the order's `/brain` page lists them with their links |
 | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png` | the pictures. `screenId` is the real screen's id from `brain/map.json`; `before` is today, `after` the change. Sizes 390×844 and 1280×900 |
 | `<screenId>.after.html` | for a change on an existing screen: the real page saved and changed (the saved-page rule, pages.md, 5.6) |
@@ -425,7 +425,7 @@ What must stay:       …
    - Use the test sign-in, by its secret's **name** read from the environment.
    - Where the host has its own sign-in, pass it with its bypass cookie, not a header on every request.
 2. Open the screen headless at 390×844 (mobile, touch, device scale 2) and at 1280×900, in each language. Never crop a window. Take each `before`.
-3. Save the page, change the saved copy with the page's own style classes, and take each `after`. Mark each change with a numbered badge:
+3. Save the page (`node brain-ui/brain.mjs snap <n> <screen id>`: `pages.md`, 5.10), change the saved copy with the page's own style classes, put `data-change="<k>"` on each element you change, take each `after`, and run `node brain-ui/brain.mjs sketch <n>` before you hand back. Mark each change with a numbered badge:
    - new: blue dashed outline, colour `#4f6bed`;
    - removed: red `#e5484d`, struck through;
    - another order's: grey `#8b949e`.
@@ -541,7 +541,7 @@ gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort         
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
 node brain/start.mjs --dir . | head -3                                           # «This project has a Brain. …»
 test -f brain/memory/state.md && grep -c '<!--' brain/AGENTS.md                     # 0: the state is there, and no HTML comment
-ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.4.1
+ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.5.0
 node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
 node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason
 git diff --raw origin/<test>...HEAD | grep -c 120000                             # 0

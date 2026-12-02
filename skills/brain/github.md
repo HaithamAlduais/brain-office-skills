@@ -240,7 +240,7 @@ gh issue edit <n> --repo <R> --remove-label not-ready --add-label ready      # n
 **D. The person accepts,** in their words («accept #12», «it is right»).
 
 1. **Which version?** With more than one, the accept names it («accept #12 v2»). When it does not, ask which, with each version's one line. Never pick for them.
-2. **Is it still what they saw?** Look before you write the accept, and before you send a link that is older than today. `<seen>` is the commit in the links of the newest `office:sketch` comment:
+2. **Is it still what they saw?** Look before you write the accept, and before you send a link that is older than today. `<seen>` is the commit the accept names («accept #12 v2 at 4f1c2aa», from the order's page), else the one in the links of the newest `office:sketch` comment:
 
    ```sh
    git fetch --quiet origin <test>
@@ -271,7 +271,7 @@ gh issue edit <n> --repo <R> --remove-label not-ready --add-label ready      # n
 
 Reason for 2 and 3: without them a builder builds a thing the person never said yes to, or lays a drawing of last week over what landed since.
 
-- The stage `accepted` goes into `brain/orders/<n>/order.json` by a **record's** pull request (branch `record/<n>-accepted`), merged at once by C's three conditions.
+- The stage `accepted`, with the version and the commit (`{"stage": "accepted", "accepted": {"v": 1, "at": "<seen>"}}`: without them the order's page cannot say «changed after accept»), goes into `brain/orders/<n>/order.json` by a **record's** pull request (branch `record/<n>-accepted`), merged at once by C's three conditions.
 - **«It is wrong: …»:**
   1. Write a comment that starts `wrong:` and says what they saw, what they expected, on which screen, and at which width.
   2. Set the label back with `--remove-label ready --add-label not-ready`.
@@ -289,7 +289,7 @@ Branch `build/<n>-<short>` from `<test>`. Build exactly the accepted version, an
 
 1. Run the project's own checks: its one checks command, or its tests, lint, types and build.
 2. If the order changes the database, make **one migration at a time** and apply it to the test database (G below).
-3. Run the secret scan on the branch (checks.md), write the stage `on-test` into `brain/orders/<n>/order.json`, and open the pull request into `<test>` from files:
+3. Run the secret scan on the branch (checks.md), write the stage `on-test` into `brain/orders/<n>/order.json` with the state of each accepted check, in the order of the three lists (`"checks": ["tested · <the test's name>", "not testable here · <why>"]`), and open the pull request into `<test>` from files:
    - its title is `#<n> <title>`;
    - its body holds `Closes #<n>`, what was built, what was left out and why, the checks run with their output's last lines, and «merge when green».
 4. Add its line to `pulls.json` (3.8, 1), commit and push. **This is the last push before the check:** its head is the one the checker gets.
