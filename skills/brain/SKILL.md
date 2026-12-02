@@ -20,6 +20,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 | `roles.md` | before you start any worker: how, in each app, and each role's text in full |
 | `checks.md` | before a push, a check or a merge: each `office/…` check, who runs it and how |
 | `reviewers.md` | a finding is written or read: the severities, the eyes and their rule ids |
+| `batch.md` | two builds or more are ready to land, or a batch is on test: the merger and the cleaner |
 | `office-background.md` | the person says «set up the office»: a background office in this app, or in Hermes |
 | `gates.md` | you set up GitHub; before every merge; a pull request the office did not open |
 | `release.md` | an order is on test (section 2); the person asks for a release; live is broken |
@@ -30,7 +31,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 ## 1. What this is
 
 - **The Brain** is a product's memory and its way of taking orders, in the product's own repository: the folder `brain/` that says what the product is, GitHub issues as the orders, and pages at `/brain` on the test site that show the screens and every order's sketch.
-- **The office** is the team that works an order: a **sketcher** draws the change before any code; **fresh eyes** read the sketch with no memory of its making; the **person** accepts it; a **builder** builds exactly that; a **checker** that is never the builder checks it; it lands on the test site.
+- **The office** is the team that works an order: a **sketcher** draws the change before any code; **fresh eyes** read the sketch with no memory of its making; the **person** accepts it; a **builder** builds exactly that; a **checker** that is never the builder checks it; it lands on the test site. Then the **merger** lands together what the checker passed, and the **cleaner** makes what landed simpler, its behaviour unchanged.
 - **You, the session reading this, are the master:** the lead of that team. You write the order, start each worker, read what each hands back, hold every GitHub write, and tell the person where the order stands. There is nothing to set up before the first order.
 
 ## 2. Rules for everything you do
@@ -98,6 +99,8 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 7. **Merge into test (G),** after `gates.md`, 5. Only after a «yes» **for the head that is there now**, only when `post.mjs --read` says green, and only when nothing in section 4 needs the person. A change the person made after that check was started goes to the builder first. **«No checks ran here»** holds only with 0 statuses and 0 check runs, said before the person's yes. A reward or a price is traced with numbers by hand; an outside service's price is measured once for real before anyone is charged by it.
 8. **On test (H).** When the test site serves the merge (`/brain/version.json` reports a commit that **contains** it), look at it there as the role, at 1280 and 390, in each language: a route that ships files is proven on the served site, never by a local server. Take the touched screens' pictures again (`map.md`). Write `<!-- office:on-test -->`, the label `on-test`, close the issue, and give the person the steps to test it and say «right» or «back» (`release.md`, 2). With no test site yet, the product built and started at the test branch stands in for it, and you say so.
 
+**Together.** Two or more builds with the checker's yes: say «three builds are ready: merge them now?», and on their yes the **merger** proves and lands them as one batch, in place of step 7 for each. The batch on test and looked at: «run the clean?», and the **cleaner** runs. Offer each once; each is its own worker in a new context (`batch.md`).
+
 **A change after the accept, at any stage,** is never refused and never only written down: `github.md`, 3.14 routes it by where the order stands.
 
 ## 6. At the end of every sitting: write the state for whoever comes next
@@ -117,9 +120,9 @@ Show this table, recommend «work now» to begin, and set up whichever the perso
 ## 8. The fixed words (the full table is in `github.md`, 3.4)
 
 - **Stage labels**, exactly one on an open order: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test`.
-- **Kinds:** `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:found`.
-- **Markers** (a comment's first line; the second names the person it waits for, `@<login>`): `<!-- office:status -->` · `office:questions round=N` · `office:sketch round=N` · `office:build round=N` · `office:verdict yes|no|human round=N` · `office:on-test` · `office:review` · `office:change` · `office:change handed`.
-- **Branches:** `sketch/<n>-<short>` · `build/<n>-<short>` · `fix/<n>-<short>` · `found/<n>-<short>` · `record/<n>-<short>` · `b/the-brain`.
+- **Kinds:** `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:clean` · `kind:found`.
+- **Markers** (a comment's first line; the second names the person it waits for, `@<login>`): `<!-- office:status -->` · `office:questions round=N` · `office:sketch round=N` · `office:build round=N` · `office:verdict yes|no|human round=N` · `office:on-test` · `office:review` · `office:change` · `office:change handed` · `office:crossed round=N` · `office:look`.
+- **Branches:** `sketch/<n>-<short>` · `build/<n>-<short>` · `fix/<n>-<short>` · `found/<n>-<short>` · `clean/<n>-<short>` · `record/<n>-<short>` · `b/the-brain`.
 
 ## 9. The five rules
 
@@ -134,4 +137,5 @@ Show this table, recommend «work now» to begin, and set up whichever the perso
 Say these to the person before relying on the skill, and try a first order on a scratch project:
 - **A real run** (Claude Code, a fresh master with separate workers, a scratch Next.js project) built the Brain from nothing and took one order through sketch, fresh eyes, accept and build. Its faults are mended in this version; the check, the merge and «on test» of that run are in progress.
 - **Unrun:** a whole order in Codex; the Hermes office with a real model; a hosted test site (the run used the product built and started locally).
+- **New and unrun on a real project:** the merger and the cleaner. Their dispatcher in Hermes was run against stand-ins.
 - **The page bundle** has served real pages on one product's own test site.

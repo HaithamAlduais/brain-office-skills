@@ -16,7 +16,7 @@ Say what you want. The session reading the skill is the **master** from the star
 
 - **No Brain in the project yet:**
   1. It says so in one line, and asks you three things: an existing app or a new one, your test and live branches, and where the test site is.
-  2. It sets up GitHub: the default branch, 22 labels made beside any of your own, and the issue form.
+  2. It sets up GitHub: the default branch, 23 labels made beside any of your own, and the issue form.
   3. It writes the `brain/` folder from the real project. For a new app, it walks you through founding first.
   4. It lays down the `/brain` pages for Next.js, kept off the live site by a build guard.
   5. It opens one draft pull request, and merges it on your yes.
@@ -27,6 +27,7 @@ Say what you want. The session reading the skill is the **master** from the star
   3. Every pull request is linked to its order (`Refs` / `Closes`), with its labels, milestone, assignee and reviewer. One status comment on the issue stays current.
   4. Where GitHub Actions cannot run, the checks run on the machine and are posted as statuses.
   5. The work is merged into the test branch on your word, after the checker's yes.
+- **Several builds ready:** a merger proves them together, finds the ones that cross, and lands the rest as one batch; then a cleaner makes what landed simpler, with no behaviour changed.
 - **«Set up the office»:** a background office that works ready orders while you are away. It can be Claude Code's routine, Codex's scheduled task, or Hermes, as the plugin in `skills/brain/hermes/` with a dispatcher that has no AI.
 - **«Release»:** it follows your product's own path to live. It writes the way back first, and gives you the list of what only you can check.
 
@@ -45,6 +46,7 @@ A team's own issues and labels are never touched: the office works only on issue
 | `checks.md`, `checks/` | the checks by name, the programs that run and post them |
 | `reviewers.md` | the severities, the eyes and their rules |
 | `gates.md`, `templates/` | what must hold before a merge, guarded paths, GitHub's own rules ready to send |
+| `batch.md` | the merger and the cleaner: the batch and the clean, step by step |
 | `office-background.md` | the background office in Claude Code, Codex or Hermes |
 | `release.md` | trying what is on test, and taking it to live |
 | `lessons.md` | every rule learned, with its reason |
@@ -65,7 +67,8 @@ A team's own issues and labels are never touched: the office works only on issue
 ## What was proven, and what was not
 
 - **One real run, not done yet in this version.** This section is filled in after the real run of the unified skill.
-- **The Hermes plugin has never run on a real Hermes with a real model.** It was tested against stand-ins of `gh` and `hermes`; its tests are not published here.
+- **The Hermes plugin has never run on a real Hermes with a real model.** It is tested against stand-ins of `gh` and `hermes` (`node --test "tests/hermes/*.test.mjs"`; the setup's need Linux).
+- **The merger and the cleaner are new,** and unrun on a real project.
 - **In Codex,** a person ran the master way on their own product: the role profiles launched, and one order went from its sketch through an independent review to a merge. The lessons of that hour are in `lessons.md`.
 - **The page bundle** (an earlier version, 0.2.8) has served real pages on the author's own test site, for one product. The pictures of that product's screens were taken with the covers of 0.3.4.
 - **Written and tested here, not used on a real product yet:** the clerk, the checks' programs, the routes' templates (a Next.js app was built and started with them, against a stand-in of GitHub), GitHub's rules, the release and the urgent lane.

@@ -26,6 +26,7 @@ Below, `<R>` is `owner/name`, `<test>` is the test branch and `<live>` is the li
 | a build | `build/<n>-<short>` |
 | a fix of a fault | `fix/<n>-<short>` |
 | a founding stage | `found/<n>-<short>` |
+| a clean's mend (batch.md, 3) | `clean/<n>-<short>` |
 | laying the Brain down (this skill) | `b/the-brain`, or `b/the-brain-<YYYY-MM-DD>` when that branch is left over (setup-brain.md, 5.7) |
 | an urgent mend of the live site | `hotfix/<n>-<short>`, cut from `<live>` (`release.md`, 8); `hotfix/<n>-back` brings it into `<test>` |
 | a release | `release/<name>`, a copy of the commit that was walked (`release.md`, 5) |
@@ -64,6 +65,7 @@ kind:words	c5def5	A change of words
 kind:rule	c5def5	A change with no screen
 kind:mission	c5def5	A mission that is not code
 kind:found	c5def5	A founding; never merged by the dispatcher
+kind:clean	c5def5	A clean: behaviour unchanged
 ```
 
 1. **Read the labels already there:** `gh label list --repo <R> --limit 300 --json name,color,description > have.json`.
@@ -80,7 +82,7 @@ kind:found	c5def5	A founding; never merged by the dispatcher
    - `area:<name>` (colour `bfdadc`) is a tag: it filters and never sorts.
    - `cat:<name>` (colour `f9d0c4`) is a category.
 
-**Check:** `gh label list --repo <R> --limit 300 --json name --jq '.[].name'` holds all 22 names. Each one you made has the colour above.
+**Check:** `gh label list --repo <R> --limit 300 --json name --jq '.[].name'` holds all 23 names. Each one you made has the colour above.
 
 ### 3.3 The issue form: its full text
 
@@ -150,7 +152,7 @@ blank_issues_enabled: true
 | What | The exact words |
 |---|---|
 | Stage labels (exactly one on an open order) | `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test` |
-| Kinds | `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:found`. Taking something away is `kind:change` with the line `Removes: <what>` under «The order» (questions.md, 9) |
+| Kinds | `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:found` · `kind:clean` (built with no sketch). Taking something away is `kind:change` with the line `Removes: <what>` under «The order» (questions.md, 9) |
 | Priority | `now` (today only) · `prio:1` important and urgent · `prio:2` important · `prio:3` urgent · `prio:4` normal; no prio label counts as `prio:4` |
 | Other labels | `whole` · `repeat` · `waiting` · `area:<name>` (tags, filter only) · `cat:<name>` |
 | Lines an issue may carry, each at the start of its own line, above the first `##` heading | `Deadline: YYYY-MM-DD` · `Start: YYYY-MM-DD` · `Minutes: N` · `Per day: N` · `Repeat: <rule>` · `From: YYYY-MM-DD` · `Until: YYYY-MM-DD` · `Follow-up: YYYY-MM-DD` · `Mends: #n` · `Changes: #n` |
@@ -158,7 +160,7 @@ blank_issues_enabled: true
 | The person's word on an order that is on test: a comment's first line | `right` · `back: <what is wrong>` · `remove: <why>` (`release.md`, 2) |
 | A collaborator's comment whose first word is… | `done [N] [date]` · `skip [date]` · `later` · `after #n`: what each does, and when it is refused, is `scheduling.md`, section 5 |
 | «Say what is wrong» | a comment whose first word is `wrong:`, plus the label back to `not-ready` |
-| Comment markers: the first line of an office comment, exactly one per comment | `<!-- office:questions round=K -->` · `<!-- office:sketch round=K -->` · `<!-- office:build round=K -->` · `<!-- office:verdict yes round=K -->` · `<!-- office:verdict no round=K -->` · `<!-- office:verdict human round=K -->` · `<!-- office:on-test -->` · `<!-- office:review -->` · `<!-- office:change -->` · `<!-- office:change handed -->` · `<!-- office:circle -->` · `<!-- office:conflict -->` |
+| Comment markers: the first line of an office comment, exactly one per comment | `<!-- office:questions round=K -->` · `<!-- office:sketch round=K -->` · `<!-- office:build round=K -->` · `<!-- office:verdict yes round=K -->` · `<!-- office:verdict no round=K -->` · `<!-- office:verdict human round=K -->` · `<!-- office:on-test -->` · `<!-- office:review -->` · `<!-- office:change -->` · `<!-- office:change handed -->` · `<!-- office:crossed round=K -->` (K is the build's round) · `<!-- office:look -->` · `<!-- office:circle -->` · `<!-- office:conflict -->` |
 | A marker's second line | `@<login>` of the person it waits for (the writer; for `review`, the reviewer) |
 | `round` | on `questions` and `sketch`: 1 + the earlier `questions` and `sketch` markers on the issue. On `build` and `verdict`: the build rounds, counted apart |
 | Statuses on a pull request's head (what each is: `checks.md`, 3) | `office/lint` · `office/types` · `office/build` · `office/unit` · `office/journeys` · `office/secret-scan` · `office/text-scan` · `office/brain` · `office/one-change` · `office/verdict` |
@@ -273,6 +275,7 @@ gh pr ready <pr> --repo <R>                       # a draft is never merged
 gh pr merge <pr> --repo <R> --merge --match-head-commit <sha> --delete-branch
 ```
 
+- **Two or more builds ready** land as one batch, proven together first: batch.md, 2.
 - **Database first:** when the build has a migration, apply it to the **test** database in the same sitting, before the merge, if its new definitions are safe for the code already running. Prove first that this machine can reach the test database. Never touch the live database.
 
 **H. On test.**
@@ -317,6 +320,8 @@ gh issue close <n> --repo <R>
 | «merge #12» | G above |
 | «#12 is done» (work that is not code) | a comment with its result, then close it: questions.md, 10 |
 | «drop #12» | one comment with their why, then `gh api -X PATCH repos/<R>/issues/12 -f state=closed -f state_reason=not_planned` |
+| «merge what is ready», «merge them» | the batch: batch.md, 2 |
+| «run the clean» | batch.md, 3 |
 | «keep», «change» or «retire» a journey, with why | one line under its heading in `brain/journeys.md`: `Decision: keep \| change \| retire · @<login> · <why>`, by its own pull request |
 
 ### 3.7 The five rules
@@ -403,7 +408,7 @@ Neither is required.
   gh api repos/<R>/issues/<n>/comments -F body=@take.md        # taken · @<their login> · <their words>
   ```
 
-  A collaborator who takes the label off on GitHub has said the same.
+  A collaborator who takes the label off on GitHub has said the same. An order of kind `clean` goes to `accepted`, not `not-ready`: it has no sketch.
 - **«close #<n>»:** close it with one line of why, in kind words when a person wrote it.
 - **Tell the person they are there:** «3 proposed orders wait for a word: #…», with one line each, when they ask what is for them. Never more than that.
 - `"feedback": "signed-in"` in `brain/office.json` makes the words of a signed-in user of the product `not-ready` at once, where the owner wants that. The default is `proposed`.

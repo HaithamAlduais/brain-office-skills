@@ -116,7 +116,7 @@ The program that runs the product's code and the program that holds the key are 
    node <S>/checks/post.mjs --repo <R> --pr <pr> --read
    ```
    0 is green. 1 lists what is not. 3 is «no checks ran here».
-7. **What was checked is what merges:** `--match-head-commit <head>`. When the test branch has moved, bring it into the branch first and check the new head, or the two were never tested together (how, and the short road: `gates.md`, 5).
+7. **What was checked is what merges:** `--match-head-commit <head>`. When the test branch has moved, bring it into the branch first and check the new head, or the two were never tested together (how, and the short road: `gates.md`, 5). Several builds at once: batch.md, 2, whose one trial does this for all of them.
 
 **On this machine, with no GitHub Actions,** this is the whole gate: the same names, the same states, run here.
 

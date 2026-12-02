@@ -203,7 +203,7 @@ shown by a picture or the film, makes it what exists.
 A task is a GitHub issue with the label office and one stage label:
 proposed · not-ready · ready · needs-human · accepted · on-test.
 Every other issue in this repository belongs to the team's earlier way and is left alone.
-Its kind: kind:screen · kind:change · kind:fault · kind:words · kind:rule · kind:mission · kind:found.
+Its kind: kind:screen · kind:change · kind:fault · kind:words · kind:rule · kind:mission · kind:clean · kind:found.
 Priority: the label now (today only) or prio:1 important and urgent · prio:2 important · prio:3 urgent ·
 prio:4 normal; no prio label counts as normal. Tags are labels area:<name>; they filter, they never sort.
 Other labels: whole · repeat · waiting.
@@ -501,7 +501,7 @@ Run each line. Write the result into the table **as you saw it**: never «done»
 ```sh
 gh repo view <R> --json defaultBranchRef --jq .defaultBranchRef.name             # = <test>
 git ls-remote --heads origin <test> <live>                                       # both
-gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 22 names
+gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 23 names
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
 node brain/start.mjs --dir . | head -3                                           # «This project has a Brain. …»
 ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.4.1
@@ -526,7 +526,7 @@ Show the person one table, then one line of what is theirs to do:
 |---|---|---|---|
 | test and live branches, default = test | … | — | … |
 | branch protection | set / not set (their clicks) | — | … |
-| 22 labels (and the team's own kept) | … | — | … |
+| 23 labels (and the team's own kept) | … | — | … |
 | issue form | … | opened `…/issues/new/choose`? | … |
 | `brain/` files | list | — | … |
 | map: screens read | n screens, `notRead` lines | — | … |
