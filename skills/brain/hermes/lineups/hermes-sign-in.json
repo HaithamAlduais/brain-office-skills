@@ -35,6 +35,20 @@
         "provider": "@home",
         "model": "@home"
       }
+    },
+    "merger": {
+      "at": "off",
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
+    },
+    "cleaner": {
+      "at": "off",
+      "model": {
+        "provider": "@home",
+        "model": "@home"
+      }
     }
   },
   "endpoints": {},

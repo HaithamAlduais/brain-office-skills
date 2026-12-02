@@ -2,7 +2,7 @@
 
 Installed with ``hermes plugins install HaithamAlduais/brain-office-skills/skills/brain/hermes --enable``, it adds:
 
-* ``hermes office setup | status | undo | lineups`` - the one command that sets the office up on this Hermes home
+* ``hermes office setup | status | batch | clean | undo | lineups`` - the one command that sets the office up on this Hermes home
   (``register_cli_command``: it runs in the person's own terminal, so it may ask what only a person can answer);
 * ``/office`` in Hermes's chat - the office in plain words (``register_command``);
 * the Brain's page on a chat's first turn, when the chat's folder has a Brain (``pre_llm_call``): what to read first;
@@ -102,7 +102,7 @@ def _setup(args) -> int:
         lineup = args.lineup
         if not lineup:
             ups = _lineups()
-            print("The models the five roles run on: pick one (you can change any role's line later in the settings)")
+            print("The models the roles run on: pick one (you can change any role's line later in the settings)")
             for i, (name, title) in enumerate(ups, 1):
                 print(f"  {i}. {title}  ({name})")
             pick = _ask("Which", "1")
@@ -145,6 +145,12 @@ def _cli(args) -> None:
         sys.exit(_setup(args))
     if cmd == "undo":
         sys.exit(_undo(args))
+    if cmd in ("batch", "clean"):  # one pass of the dispatcher that takes the role's daily hour as come
+        node = shutil.which("node")
+        if not node:
+            print("✗ the office needs Node on this machine: node is not on PATH")
+            sys.exit(3)
+        sys.exit(subprocess.run([node, str(plugin_dir / "dispatch.mjs"), "--settings", str(settings_file()), "--now", "merger" if cmd == "batch" else "cleaner"]).returncode)
     if cmd == "lineups":
         r = office_mjs("lineups")
         print((r.stdout or r.stderr).strip())
@@ -176,6 +182,8 @@ def _setup_parser(sub) -> None:
     st.add_argument("--json", action="store_true")
     u = s.add_parser("undo", help="take off all the setup made, and nothing else")
     u.add_argument("--dry-run", action="store_true")
+    s.add_parser("batch", help="land what the checker passed together now, not at its daily hour (the merger must be on)")
+    s.add_parser("clean", help="clean what landed now, not at its daily hour (the cleaner must be on)")
     s.add_parser("lineups", help="the ready line-ups of models")
     sub.set_defaults(func=_cli)
 
@@ -203,8 +211,8 @@ def first_turn(is_first_turn: bool = False, **kwargs):
 
 
 def register(ctx) -> None:
-    ctx.register_cli_command(name="office", help="the office: five agent roles on Hermes's board, fed from GitHub issues",
+    ctx.register_cli_command(name="office", help="the office: its agent roles on Hermes's board, fed from GitHub issues",
                              setup_fn=_setup_parser, handler_fn=_cli,
-                             description="hermes office setup | status | undo | lineups")
+                             description="hermes office setup | status | batch | clean | undo | lineups")
     ctx.register_hook("pre_llm_call", first_turn)
     ctx.register_command("office", handler=_slash, description="the office in plain words", args_hint="[status]")

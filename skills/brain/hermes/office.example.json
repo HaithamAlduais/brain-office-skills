@@ -23,7 +23,9 @@
     "eyes":     { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "15m", "maxRetries": 1, "maxRunMinutesPerDay": 60 },
     "builder":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools"], "maxRuntime": "2h", "maxRetries": 2, "maxRunMinutesPerDay": 480 },
     "checker":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "1h", "maxRetries": 2, "maxRunMinutesPerDay": 240 },
-    "founder":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "2h", "maxRetries": 1, "maxRunMinutesPerDay": 240 }
+    "founder":  { "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "2h", "maxRetries": 1, "maxRunMinutesPerDay": 240 },
+    "merger":   { "at": "off", "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools", "pictures"], "maxRuntime": "2h", "maxRetries": 1, "maxRunMinutesPerDay": 360 },
+    "cleaner":  { "at": "off", "model": { "provider": "openai-codex", "model": "THE-CURRENT-CODEX-MODEL" }, "needs": ["tools"], "maxRuntime": "2h", "maxRetries": 1, "maxRunMinutesPerDay": 240 }
   },
   "endpoints": {},
   "plans": {

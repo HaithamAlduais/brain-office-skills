@@ -8,6 +8,10 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 
 /** The five roles, each a Hermes profile of its own (the fresh eyes too: its own context, its own model line). */
 export const ROLES = ["sketcher", "eyes", "builder", "checker", "founder"];
+/** Two more, each off until its entry names the hour of its daily run (roles.<role>.at, "17:00" in the settings' time
+ *  zone): the merger lands what the checker passed, together; the cleaner cleans what landed. An entry that is off is
+ *  in no `settings.roles`: no profile, no probe, no task, and the office runs as if it were not there. */
+export const DAILY = ["merger", "cleaner"];
 // per role: run time a task, retries a task (passed to Hermes as the failure it trips on: retries + 1), run minutes a
 // day, and what its model must prove before the office trusts it
 const DEFAULTS = {
@@ -16,6 +20,8 @@ const DEFAULTS = {
   builder: { maxRuntime: "2h", maxRetries: 2, maxRunMinutesPerDay: 480, needs: ["tools"] },
   checker: { maxRuntime: "1h", maxRetries: 2, maxRunMinutesPerDay: 240, needs: ["tools", "pictures"] },
   founder: { maxRuntime: "2h", maxRetries: 1, maxRunMinutesPerDay: 240, needs: ["tools", "pictures"] },
+  merger: { maxRuntime: "2h", maxRetries: 1, maxRunMinutesPerDay: 360, needs: ["tools", "pictures"] },
+  cleaner: { maxRuntime: "2h", maxRetries: 1, maxRunMinutesPerDay: 240, needs: ["tools"] },
 };
 /** A `providers:` entry's wire, as Hermes 0.23.1 names them (hermes_cli/providers.py). */
 export const TRANSPORTS = ["openai_chat", "anthropic_messages", "codex_responses"];
@@ -139,9 +145,12 @@ export function settingsOf(raw, file) {
     plans[provider] = { windowErrors, resetFrom: p?.resetFrom === "hermes usage" ? "hermes usage" : null };
   }
   const roles = {};
-  for (const name of ROLES) {
+  for (const name of [...ROLES, ...DAILY]) {
     const d = DEFAULTS[name];
     const g = raw.roles?.[name] ?? {};
+    const daily = DAILY.includes(name);
+    if (daily && [undefined, null, "off"].includes(g.at)) continue;
+    if (daily && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(g.at))) fail(`roles.${name}.at is the hour of its daily run, as "17:00", or "off"`);
     const model = modelOf(g.model, `roles.${name}.model`);
     if (!model) fail(`roles.${name}.model is required: {"provider", "model"} (a role runs only on a model the settings name, and that setup proved)`);
     const vision = modelOf(g.vision, `roles.${name}.vision`);
@@ -155,7 +164,7 @@ export function settingsOf(raw, file) {
       routing = { only, data_collection: g.routing.data_collection ?? "deny" };
     }
     roles[name] = {
-      model, vision, needs, routing,
+      model, vision, needs, routing, ...(daily ? { at: g.at } : {}),
       maxRuntime: /^\d{1,5}[smhd]?$/.test(String(g.maxRuntime ?? "")) ? String(g.maxRuntime) : d.maxRuntime,
       maxRetries: Number.isInteger(g.maxRetries) && g.maxRetries >= 0 && g.maxRetries <= 5 ? g.maxRetries : d.maxRetries,
       maxRunMinutesPerDay: Number.isInteger(g.maxRunMinutesPerDay) && g.maxRunMinutesPerDay >= 1 ? g.maxRunMinutesPerDay : d.maxRunMinutesPerDay,

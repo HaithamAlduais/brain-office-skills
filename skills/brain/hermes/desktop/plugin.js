@@ -28,7 +28,8 @@ function officePage(ctx) {
       jsx('h2', { style: { fontSize: 18, fontWeight: 600 }, children: `The office · ${st.repos.join(', ')}` }),
       jsx('p', { style: { opacity: 0.7 }, children: st.lastPass ? `Last pass of the dispatcher: ${st.lastPass.slice(0, 16).replace('T', ' ')} UTC` : 'The dispatcher has not run a pass yet.' }),
       section('The roles', st.roles.map((r) => `${r.role}: ${r.model}${r.vision ? ` (pictures: ${r.vision})` : ''} — ${r.proven ? 'proven' : r.why}`), ''),
-      section('Running or waiting to start', st.running.map((t) => `${t.kind} of ${t.repo}#${t.issue} (round ${t.round}): ${t.role}, ${t.status}`), 'Nothing runs now.'),
+      section('Running or waiting to start', st.running.map((t) => `${t.kind} of ${t.repo}${t.issue ? `#${t.issue}` : ""} (round ${t.round}): ${t.role}, ${t.status}`), 'Nothing runs now.'),
+      st.notes?.length ? section('The last batch and clean', st.notes, '') : null,
       section('Waits for a person', st.waiting.map((w) => `${w.repo}#${w.issue} «${w.title}»: ${w.why}`), 'Nothing waits for a person.'),
       st.cannotRun.length ? section('The office cannot run all of it now', st.cannotRun, '') : null
     ] })

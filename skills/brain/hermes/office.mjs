@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checksFilesOf, inside } from "./checks.mjs";
-import { DEFAULT_DATABASE, ROLES, entryHash, loadSettings, settingsOf } from "./settings.mjs";
+import { DAILY, DEFAULT_DATABASE, ROLES, entryHash, loadSettings, settingsOf } from "./settings.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LINEUPS = join(HERE, "lineups");
@@ -41,7 +41,8 @@ export function settingsFrom({ lineup, repo, test = "test", live = "main", check
     officeLogin: login, sharedLogin, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", sketchLimit: 7, sentBackStop: 0.3,
     lineup,
     repos: [{ repo, test, live, ...(checks ? { checks } : {}), checksFiles, clone: join(office, "clones", slug), workdir: join(office, "agents", slug), testSecretsByName: [] }],
-    roles: Object.fromEntries(ROLES.map((r) => [r, { model: line(l.roles[r].model), ...(l.roles[r].vision ? { vision: line(l.roles[r].vision) } : {}), ...(l.roles[r].routing ? { routing: l.roles[r].routing } : {}) }])),
+    // (the merger and the cleaner are written with their hour «off»: the person turns each on)
+    roles: Object.fromEntries([...ROLES, ...DAILY].map((r) => [r, { ...(DAILY.includes(r) ? { at: l.roles[r].at ?? "off" } : {}), model: line(l.roles[r].model), ...(l.roles[r].vision ? { vision: line(l.roles[r].vision) } : {}), ...(l.roles[r].routing ? { routing: l.roles[r].routing } : {}) }])),
     endpoints: l.endpoints ?? {},
     plans: Object.fromEntries(Object.entries(l.plans ?? {}).map(([p, v]) => [at(p), v])),
   };
@@ -78,7 +79,7 @@ export function status(file = defaultSettings(), now = Date.now()) {
   const rows = readJson(s.modelCheck)?.rows ?? {};
   const pass = readJson(join(s.dir, "status.json"));
   const cannot = { ...(readJson(join(s.dir, "cannot-run.json"))?.roles ?? {}) };
-  const roles = ROLES.map((r) => {
+  const roles = Object.keys(s.roles).map((r) => {
     const row = rows[r];
     const failedProbes = row ? Object.entries(row.probes ?? {}).filter(([, p]) => !p?.passed).map(([k]) => k) : [];
     const proven = !!row && row.passed === true && row.hash === entryHash(s, r);
@@ -93,7 +94,7 @@ export function status(file = defaultSettings(), now = Date.now()) {
     ...roles.filter((r) => r.cannot).map((r) => `${r.role}: ${r.cannot}`),
   ];
   return { set: true, repos: s.repos.map((r) => r.repo), lineup: readJson(file)?.lineup ?? null, roles, lastPass: pass?.at ?? null, failed: pass?.failed ?? null,
-    running: pass?.running ?? [], waiting: pass?.waiting ?? [], cannotRun: reasons };
+    running: pass?.running ?? [], waiting: pass?.waiting ?? [], daily: Object.fromEntries(DAILY.map((r) => [r, s.roles[r]?.at ?? "off"])), notes: pass?.notes ?? [], cannotRun: reasons };
 }
 
 /** The same, in plain words. */
@@ -104,9 +105,11 @@ export function words(st) {
   out.push("", "The roles:");
   for (const r of st.roles) out.push(`  ${r.role.padEnd(9)} ${r.model}${r.vision ? ` (pictures: ${r.vision})` : ""} — ${r.proven ? "proven" : r.why}`);
   out.push("", st.running.length ? "Running or waiting to start:" : "Nothing runs now.");
-  for (const t of st.running) out.push(`  ${t.kind} of ${t.repo}#${t.issue} (round ${t.round}): ${t.role}, ${t.status}`);
+  for (const t of st.running) out.push(`  ${t.kind} of ${t.repo}${t.issue ? `#${t.issue}` : ""} (round ${t.round}): ${t.role}, ${t.status}`);
   out.push("", st.waiting.length ? "Waits for a person:" : "Nothing waits for a person.");
   for (const w of st.waiting) out.push(`  ${w.repo}#${w.issue} «${w.title}»: ${w.why}`);
+  out.push("", `Daily: ${DAILY.map((r) => `the ${r} ${st.daily[r] === "off" ? "is off" : `at ${st.daily[r]}`}`).join(", ")} (roles.<role>.at in the settings, then «hermes office setup»).`);
+  for (const n of st.notes) out.push(`  ${n}`);
   if (st.cannotRun.length) { out.push("", "The office cannot run all of it now:"); for (const c of st.cannotRun) out.push(`  ${c}`); }
   return out.join("\n");
 }
