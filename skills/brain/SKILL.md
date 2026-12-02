@@ -17,6 +17,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
 | `questions.md` | a wish, a fault, an idea or an answer is said, or an order was never questioned |
 | `github.md` | you set up GitHub, at each step of an order, or take up one someone began: the fixed words, the commands |
 | `scheduling.md` | someone asks what can be done now, or you choose the next order |
+| `meetings.md` | «what happened today?», «this week?», a note each day |
 | `pages.md` | you lay down the `/brain` pages, or take the screens' pictures |
 | `map.md` | the Brain is built, an order landed on test, or a release is out |
 | `roles.md` | before you start any worker: how, in each app, and each role's text in full |
@@ -130,7 +131,7 @@ Show this table, recommend «work now» to begin, and set up whichever the perso
 - **Stage labels**, exactly one on an open order: `proposed` · `not-ready` · `ready` · `needs-human` · `accepted` · `on-test`.
 - **Kinds:** `kind:screen` · `kind:change` · `kind:fault` · `kind:words` · `kind:rule` · `kind:mission` · `kind:clean` · `kind:found`.
 - **Markers** (a comment's first line, `<!-- office:… -->`; the second names the person it waits for, `@<login>`): `status` · with `round=N`: `questions`, `sketch`, `build`, `verdict yes|no|human`, `crossed` · `on-test` · `review` · `change` · `change handed` · `look`.
-- **Branches:** `sketch/`, `build/`, `fix/`, `found/`, `clean/` or `record/`, then `<n>-<short>`; `b/the-brain`, `b/brain-ui-<version>`.
+- **Branches:** `sketch/`, `build/`, `fix/`, `found/`, `clean/` or `record/`, then `<n>-<short>`; and `b/the-brain`.
 
 ## 9. The five rules
 

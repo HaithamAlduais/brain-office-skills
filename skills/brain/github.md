@@ -29,6 +29,7 @@ Below, `<R>` is `owner/name`, `<test>` is the test branch and `<live>` is the li
 | a clean's mend (batch.md, 3) | `clean/<n>-<short>` |
 | a record (`gates.md`, 2) | `record/<n>-<short>` |
 | laying the Brain down (this skill) | `b/the-brain`, or `b/the-brain-<YYYY-MM-DD>` when that branch is left over (setup-brain.md, 5.7) |
+| a newer bundle of the pages (pages.md, 5.11) | `b/brain-ui-<version>` |
 | an urgent mend of the live site | `hotfix/<n>-<short>`, cut from `<live>` (`release.md`, 8); `hotfix/<n>-back` brings it into `<test>` |
 | a release | `release/<name>`, a copy of the commit that was walked (`release.md`, 5) |
 
@@ -382,7 +383,7 @@ gh issue close <n> --repo <R>
 | «run the clean» | batch.md, 3 |
 | «keep», «change» or «retire» a journey, with why | one line under its heading in `brain/journeys.md`: `Decision: keep \| change \| retire · @<login> · <why>`, by its own pull request |
 | «which journeys are undecided?» | each heading of `brain/journeys.md` with no line `Decision:`, with its `Proposed:` line as your recommendation, and the sentence to say |
-| «what happened today?», «… this week?» | `clerk.mjs meeting daily <R> --dry-run` (or `weekly`): facts only, and nothing is written (`scheduling.md`, 8). Without `--dry-run` it keeps the note on GitHub: only on their word |
+| «what happened today?», «… this week?» | `clerk.mjs meeting daily <R> --dry-run` (or `weekly`): it prints the facts and writes nothing. Kept on GitHub, or written each day: only on their word (`meetings.md`, 1 and 3) |
 | «give the Brain to an agent» | the repository's address, the commit, and «read `brain/AGENTS.md` first»; for one with no access, the files of `brain/` it needs, cleaned (`checks.md`, 7). Never a sign-in, and the pictures only when they say so |
 | «a new app: …», «go on with the founding» | `founding.md` |
 | goals, rivals, a market, a price; «what can it do today?»; «when can I promise it?» | `business.md` |

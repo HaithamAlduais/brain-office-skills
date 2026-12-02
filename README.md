@@ -44,6 +44,8 @@ A team's own issues and labels are never touched: the office works only on issue
 | `questions.md` | from a wish to an order: how it is questioned, argued and written whole |
 | `github.md` | branches, labels, the issue form, the fixed words, the exact commands, everything you may say, taking up an order someone began |
 | `scheduling.md`, `clerk/` | the order of tasks with its reasons, and the program that computes it |
+| `meetings.md` | the note of a day, a week and a release: facts, what waits for the person first |
+| `business.md`, `watch.md`, `bake-off.md` | goals and rivals; the watcher and the improver; trying another model for a role |
 | `pages.md`, `routes/` | the `/brain` pages, and their routes for Next.js as templates |
 | `map.md` | the screen map: every screen named, pictured and kept current |
 | `roles.md` | starting a worker in each app, and every role's text in full |

@@ -139,7 +139,7 @@ test("the clerk and the dispatcher read brain/goals.md the same way, in the form
   assert.equal(goalOf({ number: 3, milestone: null, body: "Serves: none yet" }, goals, nothing), null);
 });
 
-test("an order with no prio label counts as prio:4 for the dispatcher too", { todo: "hermes/dispatch.mjs counts it as prio:3 (its prioOf); it is the Hermes office's to change" }, () => {
+test("an order with no prio label counts as prio:4 for the dispatcher too", () => {
   const text = read("hermes/dispatch.mjs");
   const own = text.match(/\?\? "prio:(\d)"/);
   assert.ok(!own || Number(own[1]) === words.clerk.defaults.prio, `it counts as prio:${own && own[1]}`);

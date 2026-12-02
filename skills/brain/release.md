@@ -122,7 +122,7 @@ On the person's yes at each step that touches live:
    git fetch --quiet origin <live> && git merge-base --is-ancestor "$candidate" origin/<live> && echo merged
    gh release create "$name" <film files> --repo <R> --target "$candidate" --title "$name" --notes-file note.md
    ```
-   This makes the tag, **on the candidate**: the commit that was walked, which is in the history of both branches, so «since the last release» can be asked of the test branch and `/brain/version` names it. A file may be just under 2 GiB, and a release holds up to 1,000 [from GitHub's documents, December 2026]. Where a tag or a release is what deploys the product, this step **is** the release: the owner does it.
+   What the note should hold, and what was sent back: `clerk.mjs meeting release <R> --dry-run` (`meetings.md`, 1). This makes the tag, **on the candidate**: the commit that was walked, which is in the history of both branches, so «since the last release» can be asked of the test branch and `/brain/version` names it. A file may be just under 2 GiB, and a release holds up to 1,000 [from GitHub's documents, December 2026]. Where a tag or a release is what deploys the product, this step **is** the release: the owner does it.
 
 ## 6. Look at the live site, then hand the person their list
 
