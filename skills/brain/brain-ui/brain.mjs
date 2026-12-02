@@ -802,17 +802,20 @@ export function madeUpOf(root, spec) {
   const words = new Set();
   for (const f of pick(spec.words)) for (const w of (read(join(root, f)) ?? "").match(/\p{L}{2,}/gu) ?? []) words.add(w.toLowerCase());
   const data = pick(spec.data ?? []).map((f) => read(join(root, f)) ?? "").join("\n");
-  return { words: [...words], data, said: `only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
+  return { words: [...words], data, figures: spec.figures !== false, said: `${spec.figures === false ? "figures are covered; " : ""}only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
 }
 
 /** Whether a text may be shown as it is in a picture: it is the product's own words (every run of letters is a word
  *  of its word files), or its made-up data (the text, or each number in it, is in the seed or the test accounts).
  *  Masked whoever wrote them: a person's initials (one to three letters alone), and any run of five or more digits
- *  (a phone, an account, an id; spaces, «+» and «-» between the digits) that the made-up data does not hold. */
-export function shownAsIs(text, { known, data }) {
+ *  (a phone, an account, an id; spaces, «+» and «-» between the digits) that the made-up data does not hold. With
+ *  `figures: false`, every text with a digit in it too, unless it stands whole in the made-up data and is long enough
+ *  to be that and no chance (a certificate's number, not «31»). */
+export function shownAsIs(text, { known, data, figures = true }) {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return true;
   if (/^\p{L}{1,3}$/u.test(s)) return false;
+  if (!figures && /\p{Nd}/u.test(s)) return s.length >= 8 && data.includes(s);
   const runs = s.match(/\+?\d(?:[\s+-]*\d){4,}/gu) ?? [];
   if (runs.some((r) => !data.includes(r) && !data.includes(r.replace(/[\s+-]/g, "")))) return false;
   if (data.includes(s)) return true;
@@ -824,13 +827,25 @@ export function shownAsIs(text, { known, data }) {
  *  (from another origin than the site's), with their boxes. The program decides what to mask (shownAsIs). */
 export function textsOfPage({ origin }) {
   const box = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
+  // a text under a bar that stays in its place (a phone's bottom menu) is not seen: a cover there would be drawn over the
+  // bar. It is left out only when the bar lies over the whole of it, and the text is no part of the bar.
+  const bars = [...document.querySelectorAll("body *")].filter((el) => getComputedStyle(el).position === "fixed" && getComputedStyle(el).visibility !== "hidden").map((el) => ({ el, r: el.getBoundingClientRect() })).filter((x) => x.r.width && x.r.height);
+  const hidden = (node, r) =>
+    bars.some((b) => {
+      if (b.el.contains(node) || r.left < b.r.left || r.right > b.r.right || r.top < b.r.top || r.bottom > b.r.bottom) return false;
+      const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+      const top = document.elementFromPoint(x, y);
+      const c = getComputedStyle(b.el).backgroundColor;
+      return Boolean(top && b.el.contains(top)) && !/^rgba\(.*, 0(\.\d+)?\)$|^transparent$/.test(c);
+    });
   const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!(n.textContent ?? "").trim()) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
-    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].map(box) });
+    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].filter((r) => !hidden(n, r)).map(box) });
   }
   for (const el of document.querySelectorAll("input, textarea")) if (el.value) texts.push({ text: el.value, boxes: [box(el.getBoundingClientRect())] });
   const uploaded = [];
@@ -858,7 +873,7 @@ export function drawMasks(boxes) {
 export async function maskAllButMadeUp(page, madeUp, origin) {
   const known = new Set(madeUp.words);
   const { texts, uploaded } = await page.evaluate(textsOfPage, { origin });
-  const boxes = [...texts.filter((x) => !shownAsIs(x.text, { known, data: madeUp.data })).flatMap((x) => x.boxes), ...uploaded];
+  const boxes = [...texts.filter((x) => !shownAsIs(x.text, { known, data: madeUp.data, figures: madeUp.figures })).flatMap((x) => x.boxes), ...uploaded];
   return page.evaluate(drawMasks, boxes);
 }
 export const shotName = (id, role, width, lang) => `${id}.${role}.${width}.${lang}.png`;

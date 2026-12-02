@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, coverage, main, orders, review, shots, titleIn } from "../skills/brain/brain-ui/brain.mjs";
+import { build, coverage, main, orders, review, shots, shownAsIs, titleIn } from "../skills/brain/brain-ui/brain.mjs";
 
 const put = (root, file, text) => {
   mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -424,4 +424,11 @@ test("the capture and the closing check read the screens alone: a product's othe
   } finally {
     done(root);
   }
+});
+
+test("figures are covered where the product asks for it: a count, a sum, a date; a long made-up number stays", () => {
+  const at = { known: new Set(["loans", "books", "due", "from"]), data: "insert into card values ('LIB-CARD-2026-48213907', 31, 1198)" };
+  for (const x of ["31", "SAR 1,198.00", "Loans 31", "From 12 December", "٤٥ كتاب", "45"]) assert.equal(shownAsIs(x, { ...at, figures: false }), false, x);
+  for (const x of ["Loans", "due from books", "LIB-CARD-2026-48213907"]) assert.equal(shownAsIs(x, { ...at, figures: false }), true, x);
+  assert.equal(shownAsIs("Loans 31", at), true, "only where it is asked for");
 });
