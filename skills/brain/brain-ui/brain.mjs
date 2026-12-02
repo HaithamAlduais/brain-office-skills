@@ -399,8 +399,9 @@ export function orders(root, files) {
       version: vs.length,
       versions: vs.map((v) => ({ v, line: sketch?.versions?.find?.((x) => x.v === v)?.line ?? null })),
       screensTouched: touched,
-      // the sketch's own screens, each with its title under its own language; «named» is false for one that has only an id
-      sketch: sketch?.screens ? { ...sketch, screens: sketch.screens.map((s) => ({ ...s, title: titleIn(s.title), named: Boolean(titleIn(s.title)) })) } : sketch,
+      // the sketch's own screens, each with its title under its own language, and what order.json adds (an accepted sketch
+      // is not edited for a title it lacks); «named» is false for one that has only an id
+      sketch: sketch?.screens ? { ...sketch, screens: sketch.screens.map((s) => { const title = titleIn({ ...titleIn(s.title), ...titleIn(told?.screens?.[s.id]) }); return { ...s, title, named: Boolean(title) }; }) } : sketch,
       // the saved pages a sketch may hold (a change on an existing screen): opened sandboxed, never with the site's origin
       pages: own.filter((f) => SAVED_PAGE.test(f)).map((f) => `${dir}${f}`),
       words,
@@ -457,6 +458,8 @@ const jsonOf = (root, rel) => {
  *  one) and language. */
 const slotsOf = (s, langs) => s.roles.flatMap((role) => (s.widths ?? [390, 1280]).flatMap((width) => langs.map((lang) => ({ screen: s.id, role, width, lang }))));
 const slotName = (x) => `${x.screen}.${x.role}.${x.width}.${x.lang}`;
+/** A role's sample for a screen's parameters: its own where a record is not every role's to see, else the screen's. */
+const sampleOf = (s, role) => ({ ...(s.sample ?? {}), ...(s.sampleFor?.[role] ?? {}) });
 const paramsOf = (path) => [...path.matchAll(/\[\[?(?:\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]);
 
 /** How many of the screens' slots have a picture, which do not and why, and how many screens have their names. A slot's
@@ -472,7 +475,7 @@ export function coverage({ screens, shots, langs, missed = {} }) {
       of += 1;
       const name = slotName(slot);
       if (have.has(name)) continue;
-      const param = paramsOf(s.path).find((k) => !s.sample?.[k]);
+      const param = paramsOf(s.path).find((k) => !sampleOf(s, slot.role)[k]);
       const why = s.waits ? { code: "waits", say: s.waits } : missed[name] ? missed[name] : param ? { code: "sample", param } : { code: "notYet" };
       gaps.push({ ...slot, name, why });
     }
@@ -514,6 +517,7 @@ export async function build(root) {
       names: titleIn(f.names ?? more.names),
       states: [...(f.states ?? []), ...(Array.isArray(more.states) ? more.states : [])],
       sample: f.sample ?? more.sample ?? null,
+      ...((f.sampleFor ?? more.sampleFor) ? { sampleFor: f.sampleFor ?? more.sampleFor } : {}),
       // the page it is meant to open (a screen that always goes on to another), and what a picture of it waits for
       lands: f.lands ?? more.lands ?? null,
       waits: titleIn(f.waits ?? more.waits),
@@ -930,9 +934,9 @@ export async function shots(root, { only = [], site = null, missing = false } = 
   const groups = new Map();
   const gapNames = new Set(covered.gaps.map((g) => g.name));
   for (const s of map.screens.filter((x) => !x.dev && (!only.length || only.includes(x.id)))) {
-    const sample = { ...(s.sample ?? {}), ...(kept[s.id] ?? {}) };
-    const param = paramsOf(s.path).find((k) => !sample[k]);
     for (const slot of slotsOf(s, langs)) {
+      const sample = { ...sampleOf(s, slot.role), ...(kept[s.id] ?? {}) };
+      const param = paramsOf(s.path).find((k) => !sample[k]);
       if (missing && !gapNames.has(slotName(slot))) continue;
       if (s.waits) continue;
       if (param) miss(slot, { code: "sample", param }, `its path has the parameter [${param}] and no sample (brain/screens.json «sample», or the sign-in reader's samples)`);

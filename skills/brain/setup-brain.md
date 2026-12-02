@@ -462,7 +462,7 @@ gh repo view <R> --json defaultBranchRef --jq .defaultBranchRef.name            
 git ls-remote --heads origin <test> <live>                                       # both
 gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort          # the 22 names
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
-ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.0
+ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.3.1
 node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
 node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason
 git diff --raw origin/<test>...HEAD | grep -c 120000                             # 0

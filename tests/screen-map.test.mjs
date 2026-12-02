@@ -377,3 +377,34 @@ test("a page only a phone shows is asked for at a phone's width only, and counte
     done(root);
   }
 });
+
+test("a role that cannot see the sample's record has one of its own", async () => {
+  const root = library();
+  standIn(root);
+  try {
+    put(root, "brain/readers/screens.mjs", `export default () => ({ screens: { "/books/[id]": { roles: ["member", "librarian"] } } });\n`);
+    put(root, "brain/screens.json", { booksId: { ...NAMES.booksId, sample: { id: "book-1" }, sampleFor: { librarian: { id: "book-2" } } } });
+    globalThis.__opened = [];
+    await shots(root, { only: ["booksId"], site: "http://library.test" });
+    assert.deepEqual([...new Set(globalThis.__opened.filter((x) => x.path).map((x) => `${x.role} ${x.path}`))].sort(), ["librarian /books/book-2", "member /books/book-1"]);
+    put(root, "brain/screens.json", { booksId: { sampleFor: { librarian: { id: "book-2" } } } });
+    rmSync(join(root, "brain/shots"), { recursive: true });
+    const gaps = (await build(root)).coverage.gaps.filter((g) => g.screen === "booksId");
+    assert.deepEqual([...new Set(gaps.map((g) => `${g.role} ${g.why.code}`))].sort(), ["librarian notYet", "member sample"]);
+  } finally {
+    done(root);
+  }
+});
+
+test("order.json names a sketch's screens in the language its accepted sketch lacks, and keeps the one it has", async () => {
+  const root = library();
+  try {
+    put(root, "brain/orders/7/sketch.json", { issue: 7, title: "قائمة", screens: [{ id: "shelf", title: "الرف" }, { id: "bare" }] });
+    put(root, "brain/orders/7/order.json", { stage: "accepted", title: { en: "A list", ar: "قائمة" }, screens: { shelf: { en: "The shelf" }, bare: { en: "Bare", ar: "فارغ" } } });
+    const [o] = (await build(root)).data["orders.json"].orders;
+    assert.deepEqual(o.sketch.screens.map((s) => s.title), [{ ar: "الرف", en: "The shelf" }, { en: "Bare", ar: "فارغ" }]);
+    assert.ok(!/orders\/7/.test((await review(root)).warned.join("\n")));
+  } finally {
+    done(root);
+  }
+});

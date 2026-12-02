@@ -188,6 +188,7 @@ This is one skill. **This file is the spine:** read it whole, every time. The lo
 
   Each role, 390 and 1280, each language. Every picture says when it was taken and at which commit.
 - **Every sketch is on the map the moment its folder is there,** by itself: tied to the screen it changes, or as a tile of its own for a brand-new screen. So its words must be right: in `sketch.json`, the order and each screen have a title per language, `{"en": "…", "ar": "…"}`, never an id.
+- **An accepted sketch is never edited for a missing title:** name its screens in the order's own file, `order.json`, `"screens": {"<sketch screen id>": {"en": "…", "ar": "…"}}`.
 - **You write the order's stage** into `brain/orders/<n>/order.json`, `{"stage": "…", "title": {"en": "…", "ar": "…"}}`, so the map is right with no token:
 
   | Stage | Written when | In which pull request |
