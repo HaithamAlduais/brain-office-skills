@@ -28,12 +28,14 @@ Test this, as a reader · about 2 minutes
 2. On «The Blue Door», press «Renew».          You should see: the date is 14 days later.
 3. Press «Renew» again.                        You should see: «You can renew a book once.»
 4. The same at phone width.                    You should see: «Renew» under the title, nothing cut off.
-Not seen on the test site: the reminder e-mail (it sends none).
+Not seen on the test site: the reminder e-mail (it sends none) · proven by its test «one reminder per loan».
+Made up for this look: the loans 4107 and 4108. Loan 4108 was renewed by my own look.
 Your word: «#12 is right» · «#12 back: what is wrong» · «#12 remove: why»
 ```
 
 - One step for each accepted check: where to go, what to press in the screen's own words and language, and what must show. One list for each role the order touches, and one of the steps is what must be refused.
-- A step they cannot do there (a payment, a message, the live data) is said as «not seen».
+- A step they cannot do there (a payment, a message, the live data) is said as «not seen», with what proved it instead, or «nothing proved it».
+- **Rows made so that there is something to look at** are shaped like those the product's own flow writes, and named by their ids. Else somebody later reads them as real, or takes what your look changed for a fault.
 - The sign-in is the test site's own button, never a link that holds a value.
 
 **Write their word** as a comment on the order, also on a closed one: first line `right`, `back: <what is wrong>` or `remove: <why>`; then `@<login>` and the merge's commit. The one who ordered it says it; else the owner.

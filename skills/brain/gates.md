@@ -39,7 +39,7 @@ What each status is: `checks.md`, 3. All of them `success`, on the head that is 
 
 | Pull request | On its head | Who merges it |
 |---|---|---|
-| **a sketch, or a record** (only `brain/orders/<n>/`, no link) | `secret-scan`, `brain` where the product has the pages, then `verdict` with «sketch: no build» | the office, at once (`github.md`, 3.5 C) |
+| **a sketch, or a record** (below) | `secret-scan`, `brain` where the product has the pages, then `verdict` with «sketch: no build» | the office, at once (`github.md`, 3.5 C) |
 | **a build or a fix** | each check the product has, `secret-scan`, `text-scan`, `one-change`, `verdict` | the office, on the yes of `github.md`, 3.5 G |
 | **one that touches a guarded path** (section 3) | the same | **the owner, by their own hand,** green or not |
 | **a person's, with no order** | one check of its head (section 6) | its author; the office only when its text says `merge when green` |
@@ -47,6 +47,12 @@ What each status is: `checks.md`, 3. All of them `success`, on the head that is 
 | **a founding, and the Brain's own first one** | the project's checks before and after | a person, or you on their yes. The background office never |
 | **a draft** | nothing is checked or merged | nobody. Only the one who opened it, or a person, marks it ready |
 | **a release, a hotfix into `<live>`** | `release.md` | the owner |
+
+**A record** writes down what is already so. It adds no link, and its files are only:
+- one order's own folder, `brain/orders/<n>/`: a sketch, a stage, a change after the accept, a dropped order's folder taken out;
+- or what a landing or a sitting leaves behind: `brain/shots/`, `brain/screens.json`, `brain/memory/state.md`, `brain/releases/`, and stages in `order.json` files.
+
+Look at each picture first: nothing real of any person is on it. One more file, and it is a build, with a build's gate: a reader in `brain/readers/` is code, and `brain/decisions/` is guarded.
 
 **Auto-merge is never used on these,** and neither is an app's «merge when ready». It merges when the rules GitHub holds are met [documents]; it cannot know that a verdict is older than the person's last word, that a check failed once, or that the test branch moved by another road. `gh api repos/<R> --jq .allow_auto_merge` says whether it is switched on: leave the switch to the team, and never set it on a pull request of the office's.
 
@@ -59,6 +65,14 @@ A pull request that changes one of these is never merged by the office. Label th
 - the part of a `package.json` that says how the checks run. `checks/run.mjs` finds the last two and prints «the change touches what defines the checks».
 
 **Why:** a change must be judged by the test branch's rules. One that edits the judge passes everything it wants.
+
+**One change here needs no person: the one that only adds a check.** A builder must write tests, and in a product that has none the first test needs a new step in the checks command. Held back, no first build could ever pass. It goes the way of any build when **all** of these hold, and the checker says each one in its hand-back:
+1. In `brain/checks.json` and in the checks' part of `package.json`, the difference only adds: a new name, or a new step at the **end** of a command, joined by `&&`. Every command, name, folder, setting and budget that was there is there unchanged. No `||`, `;`, `|| true` or «skip» is in what was added.
+2. No file that a check ran before is changed, and no other guarded path is touched. The new step's own new files are fine.
+3. The test branch's own commands pass on the head: `checks/run.mjs` runs exactly those.
+4. The new step was run by the checker on the head and passes, and it **fails** when the thing it tests is broken in a copy.
+
+One of them in doubt: the person. The Hermes office makes no such exception: it stops for a person every time.
 
 - An existing test changed or deleted, a database change, money, permissions and deleted data go to a person for their own reason (SKILL.md, section 4).
 - **The same list for GitHub's eyes:** copy `<S>/templates/CODEOWNERS` to `.github/CODEOWNERS`, with the owner's login. The owner is then asked for a review by itself, when the pull request is ready and the file is on the base branch [documents]. It stops nothing without a ruleset that requires it.
@@ -218,7 +232,7 @@ Laying the Brain down is not the same as running the team's work through the off
 | **3. The background office,** for that one person's orders | `office-background.md`, the identity of section 8, the two statuses in the test branch's rule (section 1) | taking the repository out of the office's settings and off the App's installation; taking the two statuses out of the rule | the rest of the team asks for it. Teammates keep their own way until stage 2 went well, and nobody is made to change it |
 
 - **Prove each level small first.** Work now, a routine, the Hermes office: none of them touches a product in use before one order went from a wish to the test site **at that level on a scratch product,** watched by a person.
-- **The test site comes first.** With none, the first order is to make one (`brain/test-site.md`). The product built and started locally stands in for it on a young project, and you say so each time. For a product in use, a local start is no test site: nobody else can open it, and it shows nothing of the hosting.
+- **The test site comes first.** With none, the first order is to make one (`brain/test-site.md`). The product built and started locally stands in for it on a young project (`folder.md`, 3: a free port each time), and you say so each time. For a product in use, a local start is no test site: nobody else can open it, and it shows nothing of the hosting.
 - The live branch moves at no stage but by the owner's own release.
 
 ## 10. «Blocked by»: what the command does not say
