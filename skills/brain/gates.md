@@ -69,7 +69,7 @@ A pull request that changes one of these is never merged by the office. Label th
 **One change here needs no person: the one that only adds a check.** A builder must write tests, and in a product that has none the first test needs a new step in the checks command. Held back, no first build could ever pass. It goes the way of any build when **all** of these hold, and the checker says each one in its hand-back:
 1. In `brain/checks.json` and in the checks' part of `package.json`, the difference only adds: a new name, or a new step at the **end** of a command, joined by `&&`. Every command, name, folder, setting and budget that was there is there unchanged. No `||`, `;`, `|| true` or «skip» is in what was added.
 2. No file that a check ran before is changed, and no other guarded path is touched. The new step's own new files are fine.
-3. The test branch's own commands pass on the head: `checks/run.mjs` runs exactly those.
+3. The test branch's own commands pass on the head: `checks/run.mjs` runs exactly those, and says by itself «adds a check and loosens none» (`reviewers.md`, 3).
 4. The new step was run by the checker on the head and passes, and it **fails** when the thing it tests is broken in a copy.
 
 One of them in doubt: the person. The Hermes office makes no such exception: it stops for a person every time.

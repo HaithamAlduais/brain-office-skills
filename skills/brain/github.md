@@ -164,7 +164,7 @@ blank_issues_enabled: true
 | Comment markers: the first line of an office comment, exactly one per comment | `<!-- office:questions round=K -->` · `<!-- office:sketch round=K -->` · `<!-- office:build round=K -->` · `<!-- office:verdict yes round=K -->` · `<!-- office:verdict no round=K -->` · `<!-- office:verdict human round=K -->` · `<!-- office:on-test -->` · `<!-- office:review -->` · `<!-- office:change -->` · `<!-- office:change handed -->` · `<!-- office:crossed round=K -->` (K is the build's round) · `<!-- office:look -->` · `<!-- office:circle -->` · `<!-- office:conflict -->` |
 | A marker's second line | `@<login>` of the person it waits for (the writer; for `review`, the reviewer) |
 | `round` | on `questions` and `sketch`: 1 + the earlier `questions` and `sketch` markers on the issue. On `build` and `verdict`: the build rounds, counted apart |
-| Statuses on a pull request's head (what each is: `checks.md`, 3) | `office/lint` · `office/types` · `office/build` · `office/unit` · `office/journeys` · `office/secret-scan` · `office/text-scan` · `office/brain` · `office/one-change` · `office/verdict` |
+| Statuses on a pull request's head (what each is: `checks.md`, 3) | `office/lint` · `office/types` · `office/build` · `office/unit` · `office/journeys` · `office/secret-scan` · `office/text-scan` · `office/brain` · `office/one-change` · `office/voice` (where `brain/voice.md` has its list) · `office/verdict` |
 | Picture names | `<screenId>.<state>.<before\|after>.<390\|1280>.<lang>.png`, sizes `390x844` and `1280x900` |
 | States a screen is drawn in | `with-data` · `empty` · `first-time` · `loading` · `failed` · `no-permission` · `long-text` (and right to left for a right-to-left language) |
 | The pull request's text that lets a merge happen on a yes | `merge when green` |
@@ -326,7 +326,7 @@ gh pr merge <pr> --repo <R> --merge --match-head-commit <sha> --delete-branch
 
 **H. On test.**
 1. Wait until the test site serves the merge. `<test site>/brain/version.json` reports a commit that **contains** the merge (`git merge-base --is-ancestor <merge> <served sha>`), never one that merely equals it.
-2. Look at it there, as the role, at 1280 and 390. A journey that needs rows the test data lacks gets **made-up rows shaped like those the product's own flow writes** (make them through the product where you can): a row with a part missing proves a screen no user will ever have. Write down each one's id, and which of them your look then changed.
+2. Look at it there, as the role, at 1280 and 390. A journey that needs rows the test data lacks gets **made-up rows shaped like those the product's own flow writes** (make them through the product where you can): a row with a part missing proves a screen no user will ever have. Write down each one's id, and which of them your look then changed. Where a browser starts, make the order's film (`checks.md`, 10), or write why there is none.
 3. Then:
 
 ```sh
@@ -337,11 +337,13 @@ gh issue edit <n> --repo <R> --remove-label accepted --add-label on-test
 gh issue close <n> --repo <R>
 ```
 
+   Where `<test>` is the default branch, `Closes #<n>` already closed it at the merge, still labelled `accepted`. Do this step in the same sitting all the same; until then the order is found by `state=all&labels=accepted`, not among the open ones. What you see wrong on the site opens it again.
+
 4. Give the person the same steps and ask for their word: «right», «back: …» or «remove: …» (`release.md`, 2). Nothing is released without it.
    - A check that no test proves, or that was blocked, is said as such, never as passed.
    - What no eye can see there (a nightly job, a message that is not sent) is «not seen», with what proved it: «not seen: the nightly reminder · proven by its test `sends one reminder per loan`». With no such proof, say that too.
    - A fault found now becomes a follow-up order, kind `fault`, with the line `Mends: #<n>` and a test that fails today (3.14).
-5. **Everything this landing leaves to write goes in one record:** branch `record/<n>-on-test`, with the touched screens' pictures, their names in `brain/screens.json` and `brain/memory/state.md`, never a pull request for each.
+5. **Everything this landing leaves to write goes in one record:** branch `record/<n>-on-test`, with the touched screens' pictures, their names in `brain/screens.json` and `brain/memory/state.md`, never a pull request for each. A small landing may leave its record to the next one of the same sitting. The state names orders, never the commit of its own landing: that one is not known yet.
 
 **I. Release:** only on the person's word, by `release.md`.
 

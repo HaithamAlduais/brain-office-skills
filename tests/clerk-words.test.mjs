@@ -30,7 +30,7 @@ test("the eight classes, in their order; which get a place and which get days", 
 test("the labels are those of github.md, name, colour and meaning; a life repository uses its few", () => {
   const github = readFileSync(new URL("../skills/brain/github.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const table = [...github.matchAll(/^([a-z:0-9-]+)\t([0-9a-f]{6})\t(.+)$/gm)].map((m) => [m[1], m[2], m[3]]);
-  assert.equal(table.length, 22, "github.md's table is read");
+  assert.equal(table.length, 23, "github.md's table is read");
   assert.deepEqual(words.labels.map((l) => [l.name, l.color, l.meaning]), table);
   assert.equal(words.categoryColor, "f9d0c4");
   const life = words.labels.filter((l) => l.for.includes("life")).map((l) => l.name);

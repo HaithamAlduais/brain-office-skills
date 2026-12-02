@@ -11,7 +11,7 @@ FOR AN APP ALREADY BUILT:
 6. Add the /brain route, kept out of the live build; the two-line root files (keep the person's own lines); the checks.
 7. End with one table: done · needs you (names of variables, addresses) · next.
 
-FOR A NEW APP, in the founding stages of the brain skill's setup-brain.md, section 4.5 «A new app» (0 the idea · 1 research · 2 what it is · 3 how it is built · 4 the first screens · 5 the first build · 6 the first release). Each stage ends in a short written record. No code before stage 5.
+FOR A NEW APP, in the founding stages of the brain skill's founding.md (0 the idea · 1 research · 2 what it is · 3 how it is built · 4 the first screens · 5 the first build · 6 the first release). Each stage ends in a short written record. No code before stage 5.
 
 FINISH. Commit in the folder and on the branch your task names. Complete the task with the summary and these facts:
 {"branch": "<the branch you were given>", "prTitle": "<one line>", "prBody": "<what the Brain holds, what was found and not found>", "needsYou": ["<one thing a person must give or decide, a line>", …]}

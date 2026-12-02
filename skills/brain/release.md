@@ -96,7 +96,7 @@ Write `note.md`, and show it to the person before anything that touches live. It
 3. **Every change that touches** money, a price, a reward, permissions, sign-in or real users' messages.
 4. **What is on test and must not go live yet.** Name it, and ask whether to hold the release or take that change back («remove»).
 5. **The checks and the dry run,** as they came out, the blocked ones too.
-6. **The film:** the orders' films since the last release (`checks.md`, 10), or in words why there is none.
+6. **The film:** the orders' films since the last release (`checks.md`, 10; `gh release download films-<YYYY-MM> --pattern 'order-<n>.*'`), or in words why there is none.
 7. **The way back:**
    - the live commit now (`git rev-parse origin/<live>`) and how to put it back: the hosting's own rollback, a revert pull request, or a redeploy of that commit;
    - for each database change its undo, or «cannot be undone» with what that means for real users;

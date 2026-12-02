@@ -22,7 +22,8 @@
     { "name": "kind:words", "color": "c5def5", "meaning": "A change of words", "for": ["office"] },
     { "name": "kind:rule", "color": "c5def5", "meaning": "A change with no screen", "for": ["office"] },
     { "name": "kind:mission", "color": "c5def5", "meaning": "A mission that is not code", "for": ["office"] },
-    { "name": "kind:found", "color": "c5def5", "meaning": "A founding; never merged by the dispatcher", "for": ["office"] }
+    { "name": "kind:found", "color": "c5def5", "meaning": "A founding; never merged by the dispatcher", "for": ["office"] },
+    { "name": "kind:clean", "color": "c5def5", "meaning": "A clean: behaviour unchanged", "for": ["office"] }
   ],
   "categoryColor": "f9d0c4",
   "repoKinds": ["office", "life"],
