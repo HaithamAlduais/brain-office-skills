@@ -827,6 +827,22 @@ export function shownAsIs(text, { known, data, figures = true }) {
  *  (from another origin than the site's), with their boxes. The program decides what to mask (shownAsIs). */
 export function textsOfPage({ origin }) {
   const box = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
+  // a text is seen only as far as the areas it scrolls in let it: its cover is cut to the same
+  const cut = (node, r) => {
+    let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+    // what is placed absolutely is not cut by an area that does not place it: cutting its cover there would show it
+    let free = false;
+    for (let el = node.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const c = getComputedStyle(el);
+      if (free && c.position === "static") continue;
+      free = c.position === "absolute";
+      const b = el.getBoundingClientRect();
+      if (/auto|scroll|hidden|clip/.test(c.overflowY)) [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+      if (/auto|scroll|hidden|clip/.test(c.overflowX)) [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+      if (c.position === "fixed") break;
+    }
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
   // a text under a bar that stays in its place (a phone's bottom menu) is not seen: a cover there would be drawn over the
   // bar. It is left out only when the bar lies over the whole of it, and the text is no part of the bar.
   const bars = [...document.querySelectorAll("body *")].filter((el) => getComputedStyle(el).position === "fixed" && getComputedStyle(el).visibility !== "hidden").map((el) => ({ el, r: el.getBoundingClientRect() })).filter((x) => x.r.width && x.r.height);
@@ -845,7 +861,7 @@ export function textsOfPage({ origin }) {
     if (!(n.textContent ?? "").trim()) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
-    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].filter((r) => !hidden(n, r)).map(box) });
+    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].map((r) => cut(n, r)).filter((r) => r.width > 0 && r.height > 0 && !hidden(n, r)).map(box) });
   }
   for (const el of document.querySelectorAll("input, textarea")) if (el.value) texts.push({ text: el.value, boxes: [box(el.getBoundingClientRect())] });
   const uploaded = [];
