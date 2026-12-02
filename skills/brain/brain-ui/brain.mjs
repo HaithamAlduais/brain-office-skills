@@ -1182,6 +1182,15 @@ async function closeWhatOpened(page) {
     if (!open && k) return;
   }
 }
+/** What a browser answers in this time, or an error that says it hung: a page's script may never answer. */
+class Hung extends Error {}
+function within(ms, work) {
+  let timer;
+  const late = new Promise((_, no) => {
+    timer = setTimeout(() => no(new Hung(`the browser did not answer in ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 export const shotName = (id, role, width, lang) => `${id}.${role}.${width}.${lang}.png`;
 
 function freePort() {
@@ -1277,7 +1286,7 @@ async function turnedTo(page, lang, first) {
  *  The language is asked for by the cookie («langCookie») or the key of the browser's own storage («langStorage») that
  *  the screens reader or brain/office.json names. A language that cannot be asked for, a page that opened another page,
  *  a parameter with no sample: each is said, and kept in brain/shots/missed.json, so the map says it on the tile. */
-export async function shots(root, { only = [], site = null, missing = false, stale = false } = {}) {
+export async function shots(root, { only = [], site = null, missing = false, stale = false, limit = 180_000 } = {}) {
   const app = appDir(root);
   const settings = office(root);
   const { screens, facts, langs, covered } = await screensOf(root);
@@ -1337,9 +1346,16 @@ export async function shots(root, { only = [], site = null, missing = false, sta
     if (groups.size) browser = await chromium.launch();
     // what the site serves, for each picture's record
     let served = null;
-    for (const g of groups.values()) {
+    // a browser that hung is closed, and what was left of its pictures is asked of a new one: twice, then it is said
+    const fresh = async () => {
+      await within(15_000, browser.close()).catch(() => {});
+      browser = await chromium.launch();
+    };
+    const queue = [...groups.values()];
+    groups: for (const g of queue) {
       const context = await browser.newContext({ viewport: SIZES[g.width], deviceScaleFactor: 1 });
       try {
+        await within(limit, (async () => {
         await readyContext(context, { how, base, role: g.role, lang: g.lang, cookie, storage });
         // the samples only a signed-in person can find (an id the test database made): used, and never recorded
         const found = how.findSamples ? ((await how.findSamples(context, base, g.role)) ?? {}) : {};
@@ -1349,12 +1365,20 @@ export async function shots(root, { only = [], site = null, missing = false, sta
           const v = await context.request.get(`${base}/brain/version.json`).catch(() => null);
           served = v?.ok() ? ((await v.json().catch(() => ({}))).sha ?? "") : "";
         }
+        })());
       } catch (e) {
+        if (e instanceof Hung) {
+          await fresh();
+          if ((g.again ?? 0) < 2) {
+            queue.push({ ...g, again: (g.again ?? 0) + 1 });
+            continue;
+          }
+        }
         for (const x of g.screens) miss(x.slot, { code: "failed", say: clean(e) }, clean(e));
-        await context.close();
+        await context.close().catch(() => {});
         continue;
       }
-      for (const { s, slot, path, sample } of g.screens) {
+      for (const [nth, { s, slot, path, sample }] of g.screens.entries()) {
         // a sample that is no part of the path is asked for in the address's query
         const asked = new URLSearchParams(Object.entries(sample).filter(([k]) => !paramsOf(s.path).includes(k))).toString();
         // the screen itself, then each of its states that says how it is reached: a query (a tab), or the exact words of
@@ -1362,18 +1386,20 @@ export async function shots(root, { only = [], site = null, missing = false, sta
         for (const state of [null, ...s.states.filter((x) => x.query || x.press)]) {
           const at = { ...slot, state: state?.id ?? null };
           const name = `${s.id}${state ? `--${state.id}` : ""}.${g.role}.${g.width}.${g.lang}.${ext}`;
-          const page = await context.newPage();
+          let page = null;
           try {
+            await within(limit, (async () => {
+            page = await context.newPage();
             await page.goto(`${base}${path}${[asked, state?.query].some(Boolean) ? `?${[asked, state?.query].filter(Boolean).join("&")}` : ""}`, { waitUntil: "networkidle", timeout: 60_000 });
             const landed = new URL(page.url()).pathname;
             if (landed !== path && landed !== s.lands) {
               const where = paramsOf(s.path).length ? "another page" : landed;
               miss(at, { code: "elsewhere", at: where }, `the product opened ${where} instead`);
-              continue;
+              return;
             }
             if (!(await turnedTo(page, g.lang, langs[0]))) {
               miss(at, { code: "failed", say: `the page did not turn to «${g.lang}»` }, `the page did not turn to «${g.lang}»`);
-              continue;
+              return;
             }
             if (state?.press) {
               await page.getByRole("button", { name: typeof state.press === "object" ? state.press[g.lang] : state.press, exact: true }).first().click({ timeout: 10_000 });
@@ -1411,17 +1437,27 @@ export async function shots(root, { only = [], site = null, missing = false, sta
             writeFileSync(join(out, `${name}.json`), `${JSON.stringify(record, null, 2)}\n`);
             made.push(name);
             if (!state) delete why[slotName(slot)];
+            })());
           } catch (e) {
+            if (e instanceof Hung) {
+              // what it had begun to write is not sure
+              for (const x of [name, `${name}.json`]) if (!made.includes(name)) rmSync(join(out, x), { force: true });
+              await fresh();
+              const left = g.screens.slice((g.again ?? 0) < 2 ? nth : nth + 1);
+              if ((g.again ?? 0) >= 2) miss(at, { code: "failed", say: clean(e) }, clean(e));
+              if (left.length) queue.push({ ...g, screens: left, again: (g.again ?? 0) < 2 ? (g.again ?? 0) + 1 : 0 });
+              continue groups;
+            }
             miss(at, { code: "failed", say: clean(e) }, clean(e));
           } finally {
-            await page.close();
+            if (page) await within(15_000, page.close()).catch(() => {});
           }
         }
       }
-      await context.close();
+      await within(15_000, context.close()).catch(() => {});
     }
   } finally {
-    await browser?.close();
+    if (browser) await within(15_000, browser.close()).catch(() => {});
     server?.stop();
   }
   // why each slot has no picture, for the map's tiles: kept only for slots there still are

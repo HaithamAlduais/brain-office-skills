@@ -38,11 +38,11 @@ function standIn(root, { lands = {}, deaf = false } = {}) {
     root,
     "node_modules/playwright/index.js",
     `const fs = require("fs"); const log = []; globalThis.__opened = log; const lands = ${JSON.stringify(lands)};
-exports.chromium = { launch: async () => ({ close: async () => {}, newContext: async () => {
+exports.chromium = { launch: async () => ({ close: async () => { globalThis.__closed = (globalThis.__closed ?? 0) + 1; }, newContext: async () => {
   const ctx = { lang: "en", role: null, close: async () => {}, addCookies: async ([c]) => { ctx.lang = c.value; }, addInitScript: async (_f, [k, v]) => { if (!${deaf}) ctx.lang = v; ctx.key = k; },
     request: { get: async () => ({ ok: () => true, json: async () => ({ sha: "abc1234def" }) }) },
     newPage: async () => { let url = ""; return {
-      goto: async (u) => { const x = new URL(u); url = x.origin + (lands[x.pathname] ?? x.pathname) + x.search; log.push({ path: x.pathname + x.search, role: ctx.role, lang: ctx.lang, key: ctx.key }); },
+      goto: async (u) => { if (globalThis.__hang > 0) { globalThis.__hang -= 1; await new Promise(() => {}); } const x = new URL(u); url = x.origin + (lands[x.pathname] ?? x.pathname) + x.search; log.push({ path: x.pathname + x.search, role: ctx.role, lang: ctx.lang, key: ctx.key }); },
       url: () => url, close: async () => {}, waitForLoadState: async () => {}, keyboard: { press: async () => {} },
       getByRole: (_r, o) => ({ first: () => ({ click: async () => { log.push({ pressed: o.name, lang: ctx.lang }); } }) }),
       evaluate: async (f, a) => (String(f).includes("direction") ? ctx.lang === "ar" : String(f).includes("createTreeWalker") ? { texts: globalThis.__late > 0 && globalThis.__late-- ? ["Nora Person"] : [], uploaded: 0 } : (a?.which?.length ?? 0)),
@@ -456,6 +456,27 @@ test("a page that draws itself again after its covers: the picture is taken agai
     assert.ok(!readdirSync(join(root, "brain/shots")).some((f) => f.endsWith(".png")), "a picture that is not sure is not kept");
   } finally {
     globalThis.__late = 0;
+    done(root);
+  }
+});
+
+test("a browser that never answers is closed, and what is left is asked of a new one; one that always hangs is said", async () => {
+  const root = library();
+  standIn(root);
+  try {
+    globalThis.__hang = 1;
+    globalThis.__closed = 0;
+    const r = await shots(root, { only: ["books"], site: "http://library.test", limit: 8000 });
+    assert.equal(new Set(r.made).size, readdirSync(join(root, "brain/shots")).filter((f) => f.endsWith(".png")).length);
+    const missed = existsSync(join(root, "brain/shots/missed.json")) ? readFileSync(join(root, "brain/shots/missed.json"), "utf8") : "";
+    assert.ok(r.made.length > 0 && !missed.includes("did not answer"), "nothing is missed for one hang");
+    assert.equal(globalThis.__closed, 2, "the one that hung, and the last one");
+    globalThis.__hang = 1e9;
+    const none = await shots(root, { only: ["books"], site: "http://library.test", limit: 10 });
+    assert.deepEqual(none.made, []);
+    assert.match(JSON.stringify(JSON.parse(readFileSync(join(root, "brain/shots/missed.json"), "utf8"))), /did not answer/);
+  } finally {
+    globalThis.__hang = 0;
     done(root);
   }
 });
