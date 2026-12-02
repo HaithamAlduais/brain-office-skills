@@ -6,7 +6,8 @@
 #     as the place where its commands and files run, its settings pinned;
 #   · each role's model from the settings (roles.<role>.model, and its endpoint), no memory kept between tasks, no
 #     skill of its own making, no fallback to a model the settings do not name — then PROVEN with real calls;
-#   · the board's own settings: no planner of its own, one task at a time a role, only the five roles started by it,
+#   · two more, the merger and the cleaner, each only once its entry in the settings names its hour (roles.<role>.at);
+#   · the board's own settings: no planner of its own, one task at a time a role, only the office's roles started by it,
 #     no review lane of its own (the office's checker is the reviewer).
 # Run it twice: the second run changes nothing. `--undo` takes it all off again. When a new model comes: change the
 # role's model in the settings, and run this again.
@@ -45,6 +46,7 @@ while [ $# -gt 0 ]; do
 done
 here=$(cd "$(dirname "$0")" && pwd)
 roles="sketcher eyes builder checker founder"
+daily="merger cleaner"   # each one of the office's roles only while the settings name its hour
 tested="0.23.1"
 board=office
 mark=.office-role
@@ -117,7 +119,7 @@ has_profile() { ask profile list | sed -E 's/^[[:space:]]*[◆●*]?[[:space:]]*
 version=$(ask --version | head -n 1 | cut -c1-120)
 say "The office in Hermes — ${version:-no answer from «$hermes»} · its home: $home_dir$([ $dry = 1 ] && echo ' · DRY RUN: nothing is written')$([ $undo = 1 ] && echo ' · UNDO')"
 command -v "$hermes" >/dev/null 2>&1 || [ -x "$hermes" ] || { say "✗ no Hermes program «$hermes»: name it with --hermes"; exit 2; }
-# ── undo: the five profiles it made, the board, the settings as they were ──
+# ── undo: the profiles it made (the daily roles' too, on or off), the board, the settings as they were ──
 if [ $undo = 1 ]; then
   # its record read first, whole: a record that does not read stops the undo before anything is changed
   pairs=""
@@ -142,7 +144,7 @@ if [ $undo = 1 ]; then
   if [ $dry = 0 ] && [ -e "$HOME/.office/dispatch.flock" ] && command -v flock >/dev/null 2>&1; then
     flock -w 600 "$HOME/.office/dispatch.flock" true || say "  ⚠ a pass of the dispatcher still runs after 10 minutes: going on"
   fi
-  for r in $roles; do
+  for r in $roles $daily; do
     p="$home_dir/profiles/$r"
     if marked "$p"; then change profile delete "$r" -y; elif [ -d "$p" ]; then say "  left: the profile $r, which this setup did not make"; fi
   done
@@ -172,11 +174,13 @@ if [[ ! $version =~ (^|[^0-9.])v${tested//./\\.}([^0-9.+-]|$) ]]; then
   if [ $force = 1 ]; then say "  ⚠ not the Hermes this office was tried on ($tested): going on, as --force says"
   else say "✗ this office was tried on Hermes $tested only, and this one says «$version»: try a new Hermes on a scratch copy first, then run this with --force"; exit 2; fi
 fi
-for f in preamble $roles; do [ -f "$here/roles/$f.md" ] || { say "✗ roles/$f.md is missing beside setup.sh"; exit 2; }; done
+for f in preamble $roles $daily; do [ -f "$here/roles/$f.md" ] || { say "✗ roles/$f.md is missing beside setup.sh"; exit 2; }; done
 have_settings=0
 if [ -f "$settings_file" ]; then
   node "$here/models.mjs" keys --settings "$settings_file" > /dev/null 2>"$err" || { say "✗ the settings $settings_file: $(tail -n 1 "$err" | cut -c1-300)"; exit 2; }
   have_settings=1
+  on=$(node -e 'import(process.argv[1]).then(({loadSettings,DAILY})=>console.log(DAILY.filter(r=>loadSettings(process.argv[2]).roles[r]).join(" ")))' "$here/settings.mjs" "$settings_file") || { say "✗ the settings $settings_file are not read"; exit 2; }
+  roles="$roles${on:+ $on}"
 fi
 
 # ── the roles: refused when a profile of that name exists that this setup did not make ──
@@ -239,13 +243,13 @@ else
 fi
 
 say "2 · the board's own settings (on the home's own profile)"
-say "  ⚠ Hermes reads these per home, not per board: they hold for every board of $home_dir (only the five roles' tasks are started, one at a time a profile, no review lane)"
+say "  ⚠ Hermes reads these per home, not per board: they hold for every board of $home_dir (only the office's roles' tasks are started, one at a time a profile, no review lane)"
 setting default kanban.auto_decompose false
 setting default kanban.max_in_progress_per_profile 1
-setting default kanban.dispatch_profiles '["sketcher","eyes","builder","checker","founder"]'
+setting default kanban.dispatch_profiles "[\"${roles// /\",\"}\"]"
 setting default kanban.review_dispatch false
 
-# the test site's sign-in variables, by name, for the sketcher and the checker only (never a GitHub key, never a model's key)
+# the test site's sign-in variables, by name, for the sketcher, the checker and the merger only (never a GitHub key, never a model's key)
 secrets='[]'
 [ $have_settings = 0 ] || secrets=$(node -e 'import(process.argv[1]).then(({loadSettings})=>{const s=loadSettings(process.argv[2]);const model=new Set(Object.values(s.endpoints).map(e=>e.key_env));console.log(JSON.stringify([...new Set(s.repos.flatMap(r=>r.testSecretsByName))].filter(x=>!/^(GH|GITHUB)_/.test(x)&&!model.has(x))))})' "$here/settings.mjs" "$settings_file") || fail "the settings $settings_file are not read"
 
@@ -261,10 +265,10 @@ for r in $roles; do
     run_id=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
     [ $dry = 1 ] || { nolink "$home_dir/.office-setup-making-$r"; printf '%s\n' "$run_id" > "$home_dir/.office-setup-making-$r"; } || fail "$r: the note that this setup makes it is not written"
     # a create that fails takes its note with it: a note left behind would later adopt a profile a person made
-    if [ $dry = 1 ]; then change profile create "$r" --no-alias --description "$desc. One of the office's five roles (office/hermes${run_id:+, office-setup $run_id})."
+    if [ $dry = 1 ]; then change profile create "$r" --no-alias --description "$desc. One of the office's roles (office/hermes${run_id:+, office-setup $run_id})."
     else
       changed=$((changed + 1))
-      "$hermes" profile create "$r" --no-alias --description "$desc. One of the office's five roles (office/hermes${run_id:+, office-setup $run_id})." >/dev/null 2>"$err" \
+      "$hermes" profile create "$r" --no-alias --description "$desc. One of the office's roles (office/hermes${run_id:+, office-setup $run_id})." >/dev/null 2>"$err" \
         || { rm -f "$home_dir/.office-setup-making-$r"; fail "hermes profile create $r: $(tail -n 3 "$err" | tr '\n' ' ' | cut -c1-300)"; }
       say "  done: hermes profile create $r --no-alias"
     fi
@@ -306,7 +310,7 @@ for r in $roles; do
   setting "$r" terminal.docker_env '{}' $pin
   setting "$r" terminal.docker_run_as_host_user true $pin
   setting "$r" terminal.docker_network true $pin
-  case "$r" in sketcher|checker) setting "$r" terminal.docker_forward_env "$secrets" $pin ;; *) setting "$r" terminal.docker_forward_env '[]' $pin ;; esac
+  case "$r" in sketcher|checker|merger) setting "$r" terminal.docker_forward_env "$secrets" $pin ;; *) setting "$r" terminal.docker_forward_env '[]' $pin ;; esac
   [ -z "$image" ] || setting "$r" terminal.docker_image "$image" $pin
   # its container's share of the machine (the machine also runs the owner's own services)
   setting "$r" terminal.container_cpu 1 $pin
@@ -333,7 +337,7 @@ for r in $roles; do
   if [ -e "$home_dir/profiles/$r/auth.json" ]; then say "  ✗ $r holds a sign-in store of its own: it does NOT borrow the home's. Not changed here; Hermes's own «hermes -p $r auth» manages it."
   else say "  $r: no store of its own — it borrows the home's"; fi
 done
-say "  the test site's sign-in variables passed by name to the sketcher and the checker: $secrets · no GitHub key and no model key goes into any container"
+say "  the test site's sign-in variables passed by name to the sketcher and the checker (and the merger, when it is on): $secrets · no GitHub key and no model key goes into any container"
 
 say "5 · the dispatcher's timer (a pass every two minutes, under flock)"
 if [ $have_settings = 0 ]; then say "  not made: no settings"

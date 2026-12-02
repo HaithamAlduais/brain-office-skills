@@ -40,6 +40,20 @@
         "provider": "gemini",
         "model": "gemini-4-hydrogen"
       }
+    },
+    "merger": {
+      "at": "off",
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
+    },
+    "cleaner": {
+      "at": "off",
+      "model": {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      }
     }
   },
   "endpoints": {

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
 import { redact, writeNoLink } from "./dispatch.mjs";
-import { ROLES, entryHash, loadSettings, profileKeys } from "./settings.mjs";
+import { entryHash, loadSettings, profileKeys } from "./settings.mjs";
 
 // ── a picture of a number, in large blocky digits (5 × 7 cells), black on white ──
 export const FONT = {
@@ -152,20 +152,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const settings = loadSettings(flag("--settings") ?? join(process.env.HOME ?? ".", ".office", "office.json"));
     if (args[0] === "keys") {
       // a text as it is (Hermes's `config set` takes it so), anything else as JSON
-      for (const role of ROLES) for (const [k, v] of profileKeys(settings, role)) console.log(`${role}\t${k}\t${typeof v === "string" ? v : JSON.stringify(v)}`);
+      for (const role of Object.keys(settings.roles)) for (const [k, v] of profileKeys(settings, role)) console.log(`${role}\t${k}\t${typeof v === "string" ? v : JSON.stringify(v)}`);
     } else if (args[0] === "prove") {
       const hermes = [flag("--hermes") ?? "hermes"];
       const v = call(hermes, ["--version"], tmpdir());
       const version = v.out.split("\n")[0].trim();
       let rows = {};
       try { rows = JSON.parse(readFileSync(settings.modelCheck, "utf8")).rows ?? {}; } catch { rows = {}; }  // a role not probed now keeps its row
-      for (const role of (flag("--roles") ?? ROLES.join(",")).split(",")) {
+      for (const role of (flag("--roles") ?? Object.keys(settings.roles).join(",")).split(",")) {
         const row = prove(settings, role, hermes, version);
         rows[role] = row;
         console.log(`  ${row.passed ? "proven" : "✗ NOT proven"}: ${role} · ${row.provider} · ${row.model} · ${Object.entries(row.probes).map(([k, p]) => `${k} ${p.passed ? "yes" : `no (${p.said})`}`).join(" · ")}`);
       }
       writeNoLink(settings.modelCheck, `${JSON.stringify({ at: new Date().toISOString(), hermes: version, rows }, null, 1)}\n`);
-      process.exit(Object.values(rows).every((r) => r.passed && r.hash === entryHash(settings, r.role)) ? 0 : 5);
+      process.exit(Object.values(rows).every((r) => !settings.roles[r.role] || (r.passed && r.hash === entryHash(settings, r.role))) ? 0 : 5);  // (a role turned off since keeps its old row, which counts for nothing)
     } else throw new Error("models.mjs keys|prove --settings <file>");
   } catch (e) {
     console.error(`✗ ${e.message}`);

@@ -38,7 +38,8 @@
               h("td", { className: "pr-4 font-medium" }, r.role),
               h("td", { className: "pr-4" }, r.model + (r.vision ? ` (pictures: ${r.vision})` : "")),
               h("td", null, r.proven ? h(Badge, null, "proven") : h("span", { className: "text-destructive" }, r.why)))))))),
-      h(List, { title: "Running or waiting to start", items: st.running.map((t) => `${t.kind} of ${t.repo}#${t.issue} (round ${t.round}): ${t.role}, ${t.status}`), empty: "Nothing runs now." }),
+      h(List, { title: "Running or waiting to start", items: st.running.map((t) => `${t.kind} of ${t.repo}${t.issue ? `#${t.issue}` : ""} (round ${t.round}): ${t.role}, ${t.status}`), empty: "Nothing runs now." }),
+      st.notes?.length ? h(List, { title: "The last batch and clean", items: st.notes, empty: "" }) : null,
       h(List, { title: "Waits for a person", items: st.waiting.map((w) => `${w.repo}#${w.issue} «${w.title}»: ${w.why}`), empty: "Nothing waits for a person." }),
       st.cannotRun.length ? h(List, { title: "The office cannot run all of it now", items: st.cannotRun, empty: "" }) : null);
   }

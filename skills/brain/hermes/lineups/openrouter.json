@@ -76,6 +76,34 @@
         ],
         "data_collection": "deny"
       }
+    },
+    "merger": {
+      "at": "off",
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
+    },
+    "cleaner": {
+      "at": "off",
+      "model": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-hydrogen"
+      },
+      "routing": {
+        "only": [
+          "google-vertex",
+          "google-ai-studio"
+        ],
+        "data_collection": "deny"
+      }
     }
   },
   "endpoints": {},
