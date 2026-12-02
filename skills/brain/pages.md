@@ -29,7 +29,7 @@ cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.4.0
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
-- **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**` to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
+- **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**`, and the skill's own folder where it is committed (`.agents/**`, `.claude/**`), to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
 - **Never edit the bundle in the product.** A newer bundle comes as a newer version of this skill; the product takes it by a pull request that changes `brain-ui/` only. Say the old and new `VERSION`.
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
@@ -107,10 +107,11 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
    ```js
    ...(brainOn ? { outputFileTracingIncludes: { "/brain/**": [
      "{{UP}}/brain-ui/*", "./.brain/data/*", "{{UP}}/brain/shots/*", "{{UP}}/brain/orders/**/*",
-     "{{UP}}/brain/office.json", "{{UP}}/brain/clerk/*" ] } } : {}),
+     "{{UP}}/brain/office.json", "{{UP}}/brain/clerk/order.mjs",
+     "{{UP}}/.agents/skills/brain/clerk/order.mjs", "{{UP}}/.claude/skills/brain/clerk/order.mjs" ] } } : {}),
    ```
    - In this section, `{{UP}}` is the path from the app's folder up to the repository's root: `.` when the app is the root, `../..` for `apps/web`.
-   - The last two are read by `/brain/api/issues` (5.8).
+   - The last four are read by `/brain/api/issues` (5.8); one that is not there is passed over.
    - **The key is `"/brain/**"`.** Under Turbopack, the route's exact name (`/brain/[[...slug]]`) traced nothing, and every page answered «Not found» on the hosted site while a local server worked.
 3. **The switch, `brainOn`:** one function the config, the generator and the guard all read:
    ```js
@@ -283,7 +284,7 @@ The home page's «needs a person», the issues page, and each order's stage and 
 - **With no token, or when GitHub refuses,** it answers `{"tasks": null, "why": "no-token"}` (or `no-repository`, `github-401`, `github-no-access`, `github-no-answer`) with the status 200. The pages then fall back.
 - **GitHub is read at most once a minute** by each running copy of the server, however many pages are open. Over 120 requests a minute are answered 429.
 
-**The order of the tasks** (what comes first, and why) is the clerk's, and the page and the clerk must never disagree. So the endpoint computes none: it runs the clerk's own file, `brain/clerk/order.mjs`, when that file is in the product's repository (copy it there from the skill's `clerk/order.mjs`, and take a newer one with a newer skill). It gives the clerk the open issues with their comments and the history of their labels, and the settings in `brain/office.json` (`timezone` and the clerk's own). Without the file, `ordered` is `false`, no task has a place or a reason, and the page says that the order is not computed and groups by stage only.
+**The order of the tasks** (what comes first, and why) is the clerk's, and the page and the clerk must never disagree. So the endpoint computes none: it runs the clerk's own file when it is in the product's repository, the first of `.agents/skills/brain/clerk/order.mjs`, `.claude/skills/brain/clerk/order.mjs` (the skill, committed with the product) and `brain/clerk/order.mjs` (a copy, for a product that does not commit the skill: take a newer one with a newer skill). It gives the clerk the open issues with their comments and the history of their labels, and the settings in `brain/office.json`. Write `"timezone"` there: without it the endpoint's day is UTC's, and the clerk's is the machine's. Without the file, `ordered` is `false`, no task has a place or a reason, and the page says that the order is not computed and groups by stage only.
 
 **The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12», «change the sketch of #12: …». «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
 

@@ -5,8 +5,8 @@
 //                  and the pages show what brain/orders/<n>/order.json says.
 //   what it reads  issues labelled `office`: every open one, and those closed on test in the last 14 days. Titles,
 //                  labels and logins leave here; an issue's text and its comments never do.
-//   the order      the place, the class and the reason of each come from brain/clerk/order.mjs when that file is in the
-//                  repository. Without it they are left out, and the page says the order is not computed.
+//   the order      the place, the class and the reason of each come from the clerk's order.mjs when that file is in the
+//                  repository (CLERKS, below). Without it they are left out, and the page says the order is not computed.
 //   how often      one read of GitHub a minute at most (a failure is kept 30 seconds), however many pages are open; more
 //                  than 120 requests a minute are answered 429.
 import { pathToFileURL } from "node:url";
@@ -15,7 +15,8 @@ import { askWho, headersOf, letIn, notFound, on, readRepo, real, repoDir } from 
 
 export const dynamic = "force-dynamic";
 
-const CLERK = "brain/clerk/order.mjs";
+/** Where the clerk's file may stand: with the skill, where the clerk itself runs from, else a copy in the Brain's folder. */
+const CLERKS = [".agents/skills/brain/clerk/order.mjs", ".claude/skills/brain/clerk/order.mjs", "brain/clerk/order.mjs"];
 const KEPT = 60_000;
 const KEPT_FAILED = 30_000;
 const A_MINUTE = 120;
@@ -116,11 +117,18 @@ function line(body: string, name: string, value: RegExp): string | null {
   return null;
 }
 
-/** The order of the tasks, from the clerk's own file in this repository: null when it is not there or could not run. */
-async function places(issues: Issue[], repo: string, settings: object, now: Date): Promise<Map<number, Place> | null> {
+/** The first of CLERKS that is in this repository, as a real file. */
+async function clerkFile(): Promise<string | null> {
+  for (const c of CLERKS) {
+    const at = await real(join(repoDir(), c)).catch(() => null);
+    if (at) return at;
+  }
+  return null;
+}
+
+/** The order of the tasks, by the clerk's own file: null when it could not run. */
+async function places(at: string, issues: Issue[], repo: string, settings: object, now: Date): Promise<Map<number, Place> | null> {
   try {
-    const at = await real(join(repoDir(), CLERK));
-    if (!at) return null;
     const { order } = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ pathToFileURL(at).href)) as Clerk;
     const zone = (settings as { timezone?: string }).timezone || "UTC";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -128,7 +136,7 @@ async function places(issues: Issue[], repo: string, settings: object, now: Date
     const done = order(issues.map((i) => ({ ...i, repo })), { ...settings, repos: [{ repo, kind: "office" }] }, today, clock);
     return new Map(done.tasks.map((t) => [t.number, t]));
   } catch (e) {
-    if ((e as { code?: string }).code !== "ENOENT") console.warn(`brain issues: ${CLERK} could not order the tasks: ${(e as Error).message}`);
+    console.warn(`brain issues: the clerk's order.mjs could not order the tasks: ${(e as Error).message}`);
     return null;
   }
 }
@@ -177,13 +185,13 @@ async function make(): Promise<Answer> {
     }
     const repo = settings.repo;
     if (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return nothing("no-repository");
-    const clerk = (await readRepo(CLERK)) !== null;
-    const [open, tested] = await Promise.all([read(token, repo, ["OPEN"], ["office"], clerk), read(token, repo, ["CLOSED"], ["on-test"], false)]);
+    const clerk = await clerkFile();
+    const [open, tested] = await Promise.all([read(token, repo, ["OPEN"], ["office"], clerk !== null), read(token, repo, ["CLOSED"], ["on-test"], false)]);
     const since = now.getTime() - DAYS_ON_TEST * 86_400_000;
     const office = (i: Issue) => nodesOf(i.labels).some((l) => l.name.toLowerCase() === "office");
     const mine = open.issues.filter(office);
     const landed = tested.issues.filter((i) => office(i) && i.closedAt && Date.parse(i.closedAt) >= since);
-    const placed = clerk ? await places(mine, repo, settings, now) : null;
+    const placed = clerk ? await places(clerk, mine, repo, settings, now) : null;
     return {
       generated: now.toISOString(),
       repo,

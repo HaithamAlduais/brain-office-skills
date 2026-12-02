@@ -308,7 +308,13 @@ test("issues: where the clerk's order.mjs is in the product, each task has its p
   github({ open: [ISSUE(1, ["office", "ready"])] });
   const [b, said] = await quiet(async () => (await broken.issues()).json());
   assert.deepEqual([b.ordered, b.tasks.length, "place" in b.tasks[0]], [false, 1, false], "a clerk that fails takes the order away, never the list");
-  assert.match(said[0], /brain\/clerk\/order\.mjs could not order the tasks: no/);
+  assert.match(said[0], /the clerk's order\.mjs could not order the tasks: no/);
+
+  // the skill's own file, where the clerk itself runs from, comes before a copy that may be older
+  const both = await product({ BRAIN_ISSUES_TOKEN: "a-stand-in" });
+  for (const [at, why] of [["brain", "a copy"], [".agents/skills/brain", "the skill's own"]]) put(both.root, `${at}/clerk/order.mjs`, `export const order = (issues) => ({ tasks: issues.map((i) => ({ number: i.number, place: 1, class: "doable", reason: "${why}" })) });\n`);
+  github({ open: [ISSUE(1, ["office", "ready"])] });
+  assert.equal((await (await both.issues()).json()).tasks[0].why, "the skill's own");
 });
 
 test("no route writes: only GET is served, and no template asks GitHub to change anything", () => {
