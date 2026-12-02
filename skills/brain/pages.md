@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.3.4
+cat "$S/brain-ui/VERSION"                    # must print 0.4.0
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,17 +25,17 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.3.3
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.4.0
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
-- **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**` to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
+- **Keep the bundle out of the project's own lint and format checks:** add `brain-ui/**`, and the skill's own folder where it is committed (`.agents/**`, `.claude/**`), to the linter's ignores (for ESLint's flat config, an `ignores` entry; else `.eslintignore`) and to the formatter's. It is prebuilt code with its own rules, and it fails a product's stricter ones.
 - **Never edit the bundle in the product.** A newer bundle comes as a newer version of this skill; the product takes it by a pull request that changes `brain-ui/` only. Say the old and new `VERSION`.
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
-  2. Lay down everything else: Steps 3 and 4, the route file below, the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.3.4) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
-  4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made.
+  2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.4.0) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
 
@@ -51,89 +51,45 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
   - It reads Next's `app/` folder or React Router's `<Route path=… element=…>`.
   - It does not read Vue, Svelte or Flutter. For those it says `notRead`: ask the person for the router's file, and never guess a route.
 - **It runs your code only if the project has readers.** It runs none of the project's code unless the project has `brain/readers/`. If it does, run `generate` only after the person trusts that code, and say so.
-- `node brain-ui/brain.mjs check` prints one line, `office/brain: passed` or `office/brain: failed <why>`. Add it to the project's checks command.
+- `node brain-ui/brain.mjs check` prints one line, `office/brain: passed` or `office/brain: failed <why>`. Add it to the project's checks command. A map that is behind the code is a **warning** in it, never a failure: the map moves under every merge, and the Brain must not stop someone else's change. It fails on a fault in the Brain's own files: a picture with no record, a component sketch that calls out.
+- `node brain-ui/brain.mjs check --strict` makes every warning a failure, and lists each arrow found in the code that `brain/journeys.md` does not name. Run it on the Brain's own pull requests.
+- **The arrows it finds in the code** are written as `href="/books"`, ``href={`/books/${id}`}``, `router.push("/books")` and `router.replace("/books")`, in the page's file and the files it imports by a relative path, three levels deep. A product that writes its links another way (a helper, an import by `@/…`) shows fewer arrows than it has: say so, and write the meant ones in `brain/journeys.md`.
 
-### 5.3 The route, per framework
+### 5.3 The routes, per framework
 
-**Next.js, App Router** (the one adapter written today). It lives at `<app>/app/brain/[[...slug]]/route.ts`, or under `src/app/` when the app uses `src/`. Write this file. Replace `{{UP}}` with the path from the app's folder up to the repository's root (`.` when the app is the root, `../..` for `apps/web`), and `{{APP}}` with the app's folder from the root (`.` for the root).
+**Next.js, App Router** (the one adapter written today). Four routes and the file they share are templates in `routes/next/`, beside this file. That folder is their only copy: never write one from memory, and never keep one's text in a document. A program lays them down, each filled for where this app stands:
 
-```ts
-// /brain and every page under it: the Brain's bundle, served as its own document (brain-ui/index.html), so neither
-// the product's styles nor the bundle's meet. Beside it, from the same route:
-//   /brain/ui/<file>           the bundle's script, style and words
-//   /brain/data/<name>.json    the pages' data, written by `node brain-ui/brain.mjs generate --data` before the build
-//   /brain/files/<path>        a picture: brain/shots/*.png, brain/orders/<n>/[v<k>/][pictures/]*.png
-//   /brain/version.json        the commit this site serves, for programs
-// Served on a developer's machine, and on a production build only where BRAIN_ROUTE is 1 (the test site sets it;
-// the live site does not). Everywhere else every address answers 404.
-import { lstat, readFile, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
-
-export const dynamic = "force-dynamic";
-
-const repoDir = (): string => resolve(/* turbopackIgnore: true */ process.env.BRAIN_REPO_DIR || join(/* turbopackIgnore: true */ process.cwd(), "{{UP}}"));
-const on = (): boolean => process.env.BRAIN_ROUTE === "1" || process.env.NODE_ENV !== "production";
-
-const UI: Record<string, string> = { "brain.js": "text/javascript; charset=utf-8", "brain.css": "text/css; charset=utf-8", "words.json": "application/json; charset=utf-8" };
-const PICTURE = /^(shots\/[\w.-]+|orders\/\d+\/(?:v\d+\/)?(?:pictures\/)?[\w.-]+)\.(png|jpg)$/;
-const SAVED_PAGE = /^orders\/\d+\/(?:v\d+\/)?[\w.-]+\.html$/;
-const headers = (type: string) => ({ "content-type": type, "cache-control": "no-store", "x-robots-tag": "noindex", "x-content-type-options": "nosniff" });
-const notFound = () => new Response("Not found", { status: 404, headers: headers("text/plain; charset=utf-8") });
-
-function inside(root: string, rel: string): string | null {
-  const full = resolve(root, rel);
-  const back = relative(root, full);
-  return back.startsWith("..") || isAbsolute(back) ? null : full;
-}
-
-// No part of the way from the repository's root may be a link, and the real path must stay inside the root's.
-async function real(full: string): Promise<string | null> {
-  const top = repoDir();
-  const rel = relative(top, full);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return null;
-  let at = top;
-  for (const part of rel.split(sep)) {
-    at = join(at, part);
-    if ((await lstat(at)).isSymbolicLink()) return null;
-  }
-  const [r, rt] = await Promise.all([realpath(full), realpath(top)]);
-  const back = relative(rt, r);
-  return back.startsWith("..") || isAbsolute(back) ? null : r;
-}
-
-async function file(full: string | null, type: string, extra: Record<string, string> = {}): Promise<Response> {
-  if (!full) return notFound();
-  try {
-    const safe = await real(full);
-    if (!safe) return notFound();
-    return new Response(new Uint8Array(await readFile(safe)), { headers: { ...headers(type), ...extra } });
-  } catch {
-    return notFound();
-  }
-}
-
-export async function GET(request: Request, context: { params: Promise<{ slug?: string[] }> }): Promise<Response> {
-  if (!on()) return notFound();
-  const { slug = [] } = await context.params;
-  if (slug.some((s) => s === "." || s === ".." || s.includes("/") || s.includes("\\"))) return notFound();
-  const [head, ...rest] = slug;
-  const tail = rest.join("/");
-  const root = repoDir();
-  const data = join(root, "{{APP}}", ".brain", "data");
-  if (head === "ui") return UI[tail] ? file(inside(join(root, "brain-ui"), tail), UI[tail]) : notFound();
-  if (head === "data") return /^[\w-]+\.json$/.test(tail) ? file(inside(data, tail), "application/json; charset=utf-8") : notFound();
-  if (head === "files" && SAVED_PAGE.test(tail))
-    return file(inside(join(root, "brain"), tail), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts" });
-  if (head === "files") return PICTURE.test(tail) ? file(inside(join(root, "brain"), tail), tail.endsWith(".jpg") ? "image/jpeg" : "image/png") : notFound();
-  const wantsJson = (request.headers.get("accept") ?? "").includes("application/json");
-  if ((head === "version.json" && !rest.length) || (head === "version" && !rest.length && wantsJson)) return file(inside(data, "version.json"), "application/json; charset=utf-8");
-  return file(join(root, "brain-ui", "index.html"), "text/html; charset=utf-8");
-}
+```sh
+S=<the folder this SKILL.md is in>          # or "$B/skills/brain", where 5.1 cloned it
+node "$S/routes/lay.mjs"                     # reads brain/office.json (the app's folder) and brain/design.md (the kit)
+node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import the kit by a name of its own
 ```
+
+| Template | Where it goes, under `<app>/app/brain/` or `<app>/src/app/brain/` | What it serves |
+|---|---|---|
+| `shared.ts` | `shared.ts` | nothing: where `/brain` is on, who is let in, and how a file of the repository is read. The guard every route below begins with |
+| `pages.route.ts` | `[[...slug]]/route.ts` | the pages, their data, the pictures, the saved pages, `/brain/version.json` |
+| `issues.route.ts` | `api/issues/route.ts` | `GET /brain/api/issues`: the office's orders from GitHub (5.8) |
+| `live.page.tsx` | `designsystem/live/page.tsx` | the product's own components, for the design-system page (5.9). Laid only where a kit is named |
+| `sketch.page.tsx` | `orders/[n]/sketch/page.tsx` | a sketch drawn from the product's own components (5.10) |
+
+1. **Run it after `brain/office.json` and `brain/design.md` are written.** It prints one line for each file: `written`, `same`, `kept` (a file that is there and differs is the product's own: it is not touched), `not laid` with the reason. Show the lines.
+2. **It also writes** `brain/design.samples.json` (an empty list) and `brain/orders/_form/` where they are missing. **Leave `_form/` there:** it is the form of a component sketch, and without it a product with no such sketch does not build.
+3. **What you fill by hand** is one marked part of `designsystem/live/page.tsx` (5.9), and nothing else.
+4. **A newer skill, or a product whose `/brain` route was written before bundle 0.4.0:** run it with `--again`, look at `git diff`, and put back what the product had filled in `designsystem/live/page.tsx`.
+5. **A product without TypeScript:** take the types off each file and name it `.js` or `.jsx`; change nothing else.
+6. **An app in a monorepo:** a sketch stands in `brain/orders/`, outside the app's folder. So the repository's root must resolve `react` (with pnpm: `react` and `react-dom` in the root's `devDependencies`, the app's own versions), and a build with webpack needs `experimental: { externalDir: true }` in `next.config`.
+
+**Who may read `/brain`.** It shows the whole Brain (the data's notes, the decisions, the memory) and, with the token of 5.8, the orders' titles. On a hosted test site, whoever has the address reads all of it, unless one of these stands before it. Say which one holds, or say plainly that none does:
+- **the hosting's own protection** of its preview sites, where the plan has it;
+- **`BRAIN_PASSWORD`,** a variable the person sets on the test site (and never on the live one): the browser asks once, for any name and this password, and sends it with every page, frame and file. You name it; you never ask for it, print it or write it. `/brain/version.json` stays open, because programs read it: it holds the served commit only. A worker that must look at `/brain` gets the value from its environment, by the name.
+
+**The frames.** The design-system page, the order's page and the map show the product's own pages in frames of the same address. A product that sends `X-Frame-Options: DENY` or `frame-ancestors 'none'` shows them empty: for `/brain/**` send `SAMEORIGIN` and `'self'`. A middleware that sends a signed-out person to the sign-in must let `/brain` and everything under it through: the routes hold their own guard.
 
 **Other frameworks:**
 - **Vite with React Router:** serve `/brain/*` with `brain-ui/index.html` as the fallback, and the same `ui/`, `data/`, `files/` and `version.json` paths, from a small server route. Write it to the same rules (no link, nothing outside the root, 404 when off), and say «written by hand, not by an adapter».
 - **Any other framework:** say «no adapter yet». Ask the person for the router's file, and write the route only after they confirm the place. Never guess.
+- **What each of the others must do** is said in words in 5.8, 5.9 and 5.10. Where one is missing, its address answers 404, and the pages say what is not there.
 - **A product's own, more specific route under `/brain`** wins over the catch-all.
 
 ### 5.4 The build lines (the person's own files: say each line, add it on their word)
@@ -150,8 +106,12 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
 2. **`next.config`:** for a hosted test site, trace the Brain's files into the route, **on Brain builds only**:
    ```js
    ...(brainOn ? { outputFileTracingIncludes: { "/brain/**": [
-     "{{UP}}/brain-ui/*", "./.brain/data/*", "{{UP}}/brain/shots/*", "{{UP}}/brain/orders/**/*" ] } } : {}),
+     "{{UP}}/brain-ui/*", "./.brain/data/*", "{{UP}}/brain/shots/*", "{{UP}}/brain/orders/**/*",
+     "{{UP}}/brain/office.json", "{{UP}}/brain/clerk/order.mjs",
+     "{{UP}}/.agents/skills/brain/clerk/order.mjs", "{{UP}}/.claude/skills/brain/clerk/order.mjs" ] } } : {}),
    ```
+   - In this section, `{{UP}}` is the path from the app's folder up to the repository's root: `.` when the app is the root, `../..` for `apps/web`.
+   - The last four are read by `/brain/api/issues` (5.8); one that is not there is passed over.
    - **The key is `"/brain/**"`.** Under Turbopack, the route's exact name (`/brain/[[...slug]]`) traced nothing, and every page answered «Not found» on the hosted site while a local server worked.
 3. **The switch, `brainOn`:** one function the config, the generator and the guard all read:
    ```js
@@ -162,7 +122,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
      return env.VERCEL_ENV === "preview";                    // the host's preview = the test site
    }
    ```
-   - The config passes the answer into the build as `env: { BRAIN_ROUTE: brainRouteOn(process.env) ? "1" : "0" }`.
+   - The config passes the answer into the build as `env: { BRAIN_ROUTE: brainRouteOn(process.env) ? "1" : "0" }`. This line is what keeps every sketch out of the live build (5.10): never leave it out.
    - On the hosting, set `BRAIN_ROUTE=1` on the test site only, never on the live one.
 4. **The build guard,** a small script run after the build. It does two things:
    - **It fails a build without the Brain that still holds the pages' data.** When `brainRouteOn` is off and `<app>/.brain/data/` exists, the build fails with «brain guard: this build has no Brain but .brain/data exists». So the data can never ship to the live site by mistake.
@@ -208,17 +168,19 @@ export async function GET(request: Request, context: { params: Promise<{ slug?: 
 
 | Page | Shows |
 |---|---|
-| `/brain` | what needs a person (`needs-human` and `ready` issues, theirs first, oldest wait first); the milestones; the count of open orders per stage; the journeys to decide |
-| `/brain/map` | one lane per role, the screens as frames with their pictures, the known arrows; sketch lanes under «Proposed»; filters in the address (`role=`, `flow=`, `stage=`, `module=`, `device=`, `order=`, `lang=`, `view=today\|decided\|difference`) |
+| `/brain` | what needs a person (`needs-human` and `ready` issues, the oldest first, with the oldest wait in days); the count of orders per stage; what is being built. These need 5.8's token: without it, links to GitHub's lists |
+| `/brain/map` | one lane per role, the screens as frames with their pictures, the known arrows; sketch lanes under «Proposed»; filters in the address (`role=`, `flow=`, `stage=`, `module=`, `sketch=waiting`, `order=`, `lang=`) |
 | `/brain/screens`, `/brain/screens/<id>` | the screens' pictures by module; one screen with its layers (live, on test, proposed, archive) and tabs |
 | `/brain/orders/<n>` | one sketch: Before · After · Side by side, state, device (Desktop 1280 · Phone 390), language, version; the numbered changes; the three lists; Accept and Send to chat |
-| `/brain/issues` | the office's orders as a list, in order, or by screen |
-| `/brain/journeys`, `/brain/roles`, `/brain/rules`, `/brain/decisions`, `/brain/db`, `/brain/api`, `/brain/structure`, `/brain/designsystem`, `/brain/checks`, `/brain/memory`, `/brain/goals`, `/brain/md`, `/brain/test-site` | each file of `brain/` as a page |
+| `/brain/issues` | the office's open orders (5.8). With the clerk's file: needs a person, do now, waiting their turn, being built, the office's turn, no place, each at its place with its reason. Without it: by stage, and the page says the order is not computed |
+| `/brain/journeys`, `/brain/roles`, `/brain/rules`, `/brain/decisions`, `/brain/db`, `/brain/api`, `/brain/structure`, `/brain/checks`, `/brain/memory`, `/brain/goals`, `/brain/md`, `/brain/test-site` | each file of `brain/` as a page |
+| `/brain/designsystem`, `/brain/designsystem/<part>` | the tokens and each part of the kit, drawn by the product's own code (5.9); where that route is not laid down, the page says so |
 | `/brain/version`, `/brain/version.json` | `{"sha","branch","release","built"}`: the commit this site serves |
 
 - Every page works at 390 and 1280, in each language, right to left for Arabic, and in light and dark.
-- **Where a page cannot do a thing, it says what to say in the chat instead.** For example, «To accept it, say "accept #47" in your chat».
-- The pages have no sign-in, no store, no percentage of done, and no place on the live site.
+- **Where a page cannot do a thing, it says what to say in the chat instead.** For example, «To accept it, say "accept #47" in your chat». No button writes to GitHub (5.8).
+- The pages have no store, no percentage of done, and no place on the live site. Their one sign-in is `BRAIN_PASSWORD`, where it is set (5.3).
+- **Not drawn in this version,** so never promise it: the map as decided, or the difference between the code and what is decided; the milestones; the journeys' decisions (they are in `brain/journeys.md`).
 
 ### 5.7 The screens' names, samples and pictures
 
@@ -288,7 +250,112 @@ node brain-ui/brain.mjs done                       # the count, each gap with it
 - **Look at the pictures before you commit them:** no real person's name, figure or face may be left uncovered.
 - Commit `brain/shots/` alone, on a branch of its own, by a pull request into the test branch. `brain/shots/missed.json` goes with it: the map reads each tile's reason there.
 
-### 5.6 The faults met, and their mends (each is already in the bundle and route above: keep them)
+### 5.8 The orders from GitHub: `GET /brain/api/issues`
+
+The home page's «needs a person», the issues page, and each order's stage and Accept button read it. **Without it nothing breaks:** an order's page and the map show the stage in `order.json`, and the lists become links to GitHub.
+
+**The token is the person's to make and to place.** Give them these clicks, and never see the value:
+1. On GitHub: their picture → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+2. Name: `brain issues, <repository>`. Expiration: the longest they are content with; write the date into `brain/test-site.md`. Resource owner: the repository's owner.
+3. Repository access: **Only select repositories**, this one.
+4. Permissions → Repository permissions → **Issues: Read-only**. Nothing else (GitHub adds Metadata by itself).
+5. Generate, and copy it once.
+6. On the hosting, in the test site's environment variables: name `BRAIN_ISSUES_TOKEN`, value pasted by them, kept secret, for the **test site only**. On Vercel: the project → Settings → Environment Variables, environment Preview, the test branch. Then deploy again.
+7. On a developer's machine it is optional: the person writes it into the app's own ignored file of variables (`.env.local`). See first that git ignores that file.
+
+`brain/test-site.md` holds its name, its end date and where it is set, never the value. An organisation may have to approve such a token: until it does, GitHub refuses it, and the pages show what they show without one.
+
+**What it answers:**
+
+```json
+{
+  "generated": "2026-12-02T10:00:00.000Z",
+  "repo": "someone/library",
+  "source": "someone/library · 2026-12-02 10:00 UTC",
+  "ordered": true,
+  "tasks": [
+    { "n": 12, "title": "Lend a book for two weeks", "url": "https://github.com/someone/library/issues/12",
+      "open": true, "stage": "ready", "prio": 2, "assignees": ["librarian"], "createdAt": "2026-11-28T08:00:00Z",
+      "deadline": "2026-12-20", "minutes": 45, "blockedBy": [9], "place": 1, "class": "doable", "why": "prio 1 from #30" }
+  ]
+}
+```
+
+- **Only issues labelled `office`:** every open one, and those closed on test in the last 14 days. An issue's text and comments never reach the browser.
+- **What is not known is left out, never invented:** no `deadline`, `minutes`, `blockedBy`, `place`, `class` or `why` where there is none; `stage` is `null` with no stage label, or with two. `prio` is 4 with no priority label, because that is what no label means.
+- **With no token, or when GitHub refuses,** it answers `{"tasks": null, "why": "no-token"}` (or `no-repository`, `github-401`, `github-no-access`, `github-no-answer`) with the status 200. The pages then fall back.
+- **GitHub is read at most once a minute** by each running copy of the server, however many pages are open. Over 120 requests a minute are answered 429.
+
+**The order of the tasks** (what comes first, and why) is the clerk's, and the page and the clerk must never disagree. So the endpoint computes none: it runs the clerk's own file when it is in the product's repository, the first of `.agents/skills/brain/clerk/order.mjs`, `.claude/skills/brain/clerk/order.mjs` (the skill, committed with the product) and `brain/clerk/order.mjs` (a copy, for a product that does not commit the skill: take a newer one with a newer skill). It gives the clerk the open issues with their comments and the history of their labels, and the settings in `brain/office.json`. Write `"timezone"` there: without it the endpoint's day is UTC's, and the clerk's is the machine's. Without the file, `ordered` is `false`, no task has a place or a reason, and the page says that the order is not computed and groups by stage only.
+
+**The buttons write nothing in this version.** There is no endpoint that accepts, comments or sets «blocked by». Accept and Send to chat show the exact sentence to say to a chat, with a button that copies it: «accept #12», «change the sketch of #12: …». «Before what» is said to the chat too. Never add a writing endpoint on your own: the token reads only, on purpose.
+
+**Another framework:** the same answer, from the server, with the same guard, the token read on the server only, a kept answer, a limit. The template is the description.
+
+### 5.9 The product's own components: `/brain/designsystem/live`
+
+`/brain/designsystem` shows each part of the kit drawn by the product's own code, in both directions, and the tokens as the product's style gives them. Its route is `designsystem/live/page.tsx`.
+
+1. **Name the kit** in `brain/design.md`: «Kit index: `components/index.ts`», the one file that exports the shared components. A product without such a file: say so, write it only as an order of its own, and leave this route out.
+2. **Fill the one marked part of the route:** the import of the kit as the product's own pages write it, and `Around`, what the product puts around its components (a theme's or a language's provider), if they need it.
+3. **Write `brain/design.samples.json`,** an entry for each part a person would look for:
+   ```json
+   [
+     { "part": "button", "covers": ["Button"], "journey": "Lend a book",
+       "samples": [
+         { "of": "Button", "props": { "children": { "en": "Lend", "ar": "أعر" }, "tone": "strong" } },
+         { "of": "Button", "props": { "children": { "en": "Back", "ar": "رجوع" } } } ] },
+     { "part": "card", "covers": ["Card"], "journey": "One book",
+       "samples": [ { "of": "Card", "props": { "title": { "en": "A made-up book", "ar": "كتاب مخترع" },
+         "children": [ { "of": "Button", "props": { "children": { "en": "Lend", "ar": "أعر" } } } ] } } ] }
+   ]
+   ```
+   - `part`: its name in the address, in small letters. `covers`: the components it shows. `journey`: where a person meets it.
+   - `samples`: each component (`of`) with its props. Words are given per language; an element inside a prop is an object with `of` and `props`. A prop that is a function cannot be written here, and is left out.
+   - **Every sample is made up.** Each variant and state a screen uses has a sample: strong and plain, disabled, with an error, with very long words.
+4. **Look at `/brain/designsystem`** at 1280 and 390, in each language: every part is drawn, and the tokens are the product's. A part that needs a signed-in person or the back end to draw is not a part of the kit: say so.
+
+**What the page and the frame say to each other:** the address, and nothing more. The page asks for `?part=<part>&lang=<language>&dir=<rtl|ltr>&width=<390|1280>`, and for `?part=none` to read the tokens from the product's root style. It then reads the frame directly, because both have the same address: the part is the element `data-kit-part="<part>"`, scaled by its height to its tile. No message is sent either way in this version.
+
+**Another framework** must serve one page at that address, from the product's own code and inside its root style, that: answers 404 where `/brain` is off; draws the asked part's samples in an element `data-kit-part="<part>"`, in the asked language and direction; answers `part=none` with that element empty; calls no back end.
+
+### 5.10 A sketch from the product's own components
+
+**Which form a sketch has:**
+
+| The order | Its sketch |
+|---|---|
+| a new screen, or one that changes its whole shape | `sketch.tsx` and `data.json`: the screen, drawn with the product's own components on made-up data |
+| a change on a screen that is there | the real page saved and changed, `<screenId>.after.html`, and its pictures (setup-brain.md, 4.3). Never a component sketch: it would draw again what is already there, and drift from it |
+| a fault, words, a rule, a mission | as setup-brain.md, 4.3 says: no page |
+
+**The files,** in `brain/orders/<n>/`, or in `v1/`, `v2/` where the order leaves a real choice. Copy both from `brain/orders/_form/`:
+- **`data.json`:** `{"states": {"with-data": {…}, "empty": {…}, "loading": {…}, "failed": {…}, "no-permission": {…}, "very-long-text": {…}}, "roles": ["member"]}`. Each state holds the made-up data the screen gets in it. Only the states named there are drawn.
+- **`sketch.tsx`:** its default export is a component that gets `{ screen, state, data, lang, dir, role }`, `data` being that state's. It imports the product's kit as the product's pages do, and carries its own words in each language.
+
+**The rules,** which `node brain-ui/brain.mjs check` holds where code can tell:
+- made-up data only, from `data.json`: no real record, person or figure;
+- no call of any kind: no `fetch`, no server action, no environment, no import that reaches the server. In a built product the page also tells the browser to connect to nothing;
+- it changes nothing in the product: a part the kit lacks is written inside `sketch.tsx`;
+- where it stands: `/brain/orders/<n>/sketch?v=&screen=&state=&lang=&role=`, under the same guard as every page of `/brain`. A build without the Brain leaves every sketch out of its output.
+
+**The pictures are still taken,** from that address on the built product, at 390 and 1280, in each language and state, with the names of setup-brain.md, 4.3. They are the record of what was accepted, and they outlive the code.
+
+**What the pages show from it:**
+- **the order's page:** the picture first, with the switch «Picture · Live»; for a state with no picture, the sketch itself in a frame at the real width. The states and languages are those of `data.json` and of the product;
+- **the map:** the order's tile shows its picture; with none yet, the sketch in a frame. It stands beside the screen its arrow comes from.
+
+**It is the first part of its build.** When the order is accepted:
+1. The builder's first commit moves the accepted `sketch.tsx` to the screen's real place (`git mv`), and gives it the real data where `data.json` was. What the person accepted is what is built, not a copy drawn again.
+2. The same commit removes `data.json` (its states become the screen's tests) and the versions that were not chosen. The pictures, `sketch.md` and `sketch.json` stay.
+3. The checker reads the accepted form by its commit: `git show <accepted sha>:brain/orders/<n>/sketch.tsx`.
+4. An order that is dropped: its `sketch.tsx` and `data.json` are removed by a small pull request.
+
+Reason: every `sketch.tsx` in `brain/orders/` is compiled with the product. One left there breaks the test site's build the day a component it uses is renamed. A changed screen's saved page is never code: it is thrown away, and the change is built on the real screen.
+
+**Another framework** must serve that address with one import pattern set once (in Vite: `import.meta.glob("/brain/orders/**/sketch.tsx")`), pass the same props, answer 404 for what is not there and where `/brain` is off, and leave the sketches out of the live build.
+
+### 5.6 The faults met, and their mends (each is already in the bundle and the routes: keep them)
 
 | Fault | Its mend |
 |---|---|
@@ -297,6 +364,8 @@ node brain-ui/brain.mjs done                       # the count, each gap with it
 | On a phone, an order's marks and its picture did not fit, and the change sat below the fold | the marks stand beside the picture from 900px up and fold into one line on a phone. The marks' list stands above the picture, so the change shows without scrolling |
 | An order's page opened on «[object Object]» and «No picture» | a `{en, ar}` title is shown in the page's language; the page opens on a screen that has pictures; a change's pictures are named by the real screen's id from the map |
 | «Accept shows here when the issues are read» read as a fault of the page | the page says what to say in the chat instead |
+| A frame on the design-system page held the Brain's own page inside itself: the product had no such route, and the catch-all answered for it | the catch-all answers 404 for the addresses only the other routes serve, and the page asks first and says what is missing |
+| A product with no component sketch did not build: a bundler refuses an import that can find no file | `brain/orders/_form/` is always there (5.3) |
 | A sketch's saved page could run its scripts with the site's origin | the saved page is served with `content-security-policy: sandbox allow-scripts`, by one rule shared with the bundle: `orders/<n>/[v<k>/]<name>.html` |
 | An order's pictures in a comment broke after the merge | link pictures by the sketch's **commit**, never its branch (the branch is deleted at the merge) |
 | Pictures carried a development server's badge, and a stray `AGENTS.md` appeared in the app's folder | snapshots come from the test site or a built and started product, never a development server; commit only the files you named |

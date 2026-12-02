@@ -242,6 +242,16 @@
     const p = [l, ...SITE.languages].reduce((found, x) => found ?? pick(w, x) ?? pick(390, x) ?? pick(1280, x), null);
     return p ? picUrl(p) : null;
   };
+  /** An order's sketch drawn from the product's own components, as a page of the product: null where this version has
+   *  none, or none in this state. */
+  const liveSketch = (o, { v = 1, screen = "", state = "", l = lang } = {}) => {
+    const own = (o.live ?? []).find((x) => x.v === v);
+    if (!own || (state && !own.states.includes(state))) return null;
+    const q = new URLSearchParams({ v: String(v), lang: l });
+    if (screen) q.set("screen", screen);
+    if (state) q.set("state", state);
+    return `${BASE}/orders/${o.n}/sketch?${q}`;
+  };
   /** An order's stage: its issue's where the issues are read, else the one the master wrote in its order.json, which is
    *  also the only place that says «released». */
   const stageOf = (tasks, n) => {
@@ -604,8 +614,10 @@
           const style = `left:${X(p.x)}px;top:${p.y}px;width:${FW}px`;
           if (p.o) {
             const pic = orderPic(p.o, p.sid, "after", desk ? 1280 : 390);
+            // no picture of it yet, but the product itself can draw it: the sketch, in a frame
+            const drawnLive = pic ? null : liveSketch(p.o, { v: Math.max(0, ...(p.o.live ?? []).map((x) => x.v)), screen: p.sid });
             const st = stageOf(tasks, p.o.n);
-            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" title="${esc(orderTitle(p.o, tasks))}" style="${style}"><span class="pic" style="height:${IH}px">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : `<span class="noshot"><span><b>${esc(t("noPicture"))}</b><span>${esc(t("whySketch"))}</span></span></span>`}</span><span class="badges"><span class="badge sk">${esc(t("sketchOf", { n: p.o.n }))} · ${esc(st ? t(`stage_${st}`) : t("stageUnknown"))}</span></span><span class="cap"><b dir="auto">${esc(p.title)}</b><span class="sub" dir="auto">${esc(cut(orderTitle(p.o, tasks), 60))}</span></span></a>`;
+            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" title="${esc(orderTitle(p.o, tasks))}" style="${style}"><span class="pic" style="height:${IH}px">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : drawnLive ? `<iframe tabindex="-1" loading="lazy" src="${esc(drawnLive)}" title="${esc(t("liveFrame"))}" style="width:${SIZE[device][0]}px;height:${SIZE[device][1]}px;transform:scale(${FW / SIZE[device][0]})"></iframe>` : `<span class="noshot"><span><b>${esc(t("noPicture"))}</b><span>${esc(t("whySketch"))}</span></span></span>`}</span><span class="badges"><span class="badge sk">${esc(t("sketchOf", { n: p.o.n }))} · ${esc(st ? t(`stage_${st}`) : t("stageUnknown"))}</span></span><span class="cap"><b dir="auto">${esc(p.title)}</b><span class="sub" dir="auto">${esc(cut(orderTitle(p.o, tasks), 60))}</span></span></a>`;
           }
           const pic = shot(map, p.s, f.role || p.s.roles[0], desk ? 1280 : 390);
           const marked = marks.some((o) => o.screensTouched.includes(p.s.id));
@@ -927,9 +939,10 @@
     const dev = q.get("device") === "phone" || q.get("device") === "desktop" ? q.get("device") : device;
     const w = dev === "desktop" ? 1280 : 390;
     const pics = o.pictures.filter((p) => p.screen === screen && p.v === v);
-    const states = [...new Set(pics.map((p) => p.state))];
+    const ownLive = (o.live ?? []).find((y) => y.v === v) ?? null;
+    const states = [...new Set([...pics.map((p) => p.state), ...(ownLive?.states ?? [])])];
     const state = pick("state", states, states.includes("with-data") ? "with-data" : (states[0] ?? ""));
-    const langs = [...new Set(pics.map((p) => p.lang))].sort((x, y) => SITE.languages.indexOf(x) - SITE.languages.indexOf(y));
+    const langs = [...new Set([...pics.map((p) => p.lang), ...(ownLive ? SITE.languages : [])])].sort((x, y) => SITE.languages.indexOf(x) - SITE.languages.indexOf(y));
     const plang = pick("in", langs, langs.includes(lang) ? lang : (langs[0] ?? lang));
     const view = pick("view", ["before", "after", "side"], "after");
     const x = sk.find((y) => (y.id ?? y.screen) === screen) ?? null;
@@ -939,9 +952,13 @@
     // the choices either way (a person's look at an order with five marks: the picture started at the bottom of the window)
     const markList = `<ol class="steps">${marks.map((c, i) => `<li><span class="n">${c.n ?? i + 1}</span><span><b dir="auto">${esc(screenTitle(c.where, ""))}</b><span class="sub" dir="auto">${esc(screenTitle(c.what, ""))}</span></span></li>`).join("")}</ol>`;
     const page = o.pages.find((f) => x?.file && f.endsWith(`/${v > 1 ? `v${v}/` : ""}${x.file}`)) ?? null;
+    const drawn = liveSketch(o, { v, screen, state, l: plang });
+    const look = drawn && q.get("look") === "live" ? "live" : "picture";
     const figure = (vw) => {
       const src = orderPic(o, screen, vw, w, v, state, plang);
       const word = esc(t(vw === "before" ? "before" : "after"));
+      // drawn by the product's own components: when it is asked for, and wherever no picture of this state was taken
+      if (vw === "after" && drawn && (look === "live" || !o.pictures.some((p) => p.view === "after" && p.v === v && p.screen === screen && p.state === state && p.width === w))) return `<figure><figcaption>${word} · ${w} · ${esc(plang)} · ${esc(t("ownComponents"))}</figcaption>${frame(drawn, dev, "saved")}</figure>`;
       if (src) return `<figure><figcaption>${word} · ${w} · ${esc(plang)}</figcaption><img class="pic ${dev}" src="${esc(src)}" alt=""></figure>`;
       if (vw === "after" && page) return `<figure><figcaption>${word} · ${esc(t("theSavedPage"))}</figcaption>${frame(`${BASE}/files/${page.replace(/^brain\//, "")}`, dev, "saved")}</figure>`;
       return `<figure><figcaption>${word}</figcaption><div class="noshot big">${esc(t("noPictureHere"))}</div></figure>`;
@@ -960,6 +977,7 @@
           ${group("screen", "gScreen", ids.map((id) => [id, auto(screenTitle(sk.find((y) => (y.id ?? y.screen) === id)?.title, id))]), screen)}
           ${group("view", "gView", [["before", esc(t("before"))], ["after", esc(t("after"))], ["side", esc(t("side"))]], view)}
           ${group("state", "gState", states.map((s) => [s, esc(s)]), state)}
+          ${drawn && pics.length && view !== "before" ? group("look", "gLook", [["picture", esc(t("picture"))], ["live", esc(t("live"))]], look) : ""}
           ${group("device", "gDevice", [["desktop", esc(t("desktop1280"))], ["phone", esc(t("phone390"))]], dev)}
           ${group("in", "gLanguage", langs.map((l) => [l, esc(t(`lang_${l}`))]), plang)}
           ${group("v", "gVersion", o.versions.map((x2) => [x2.v, `v${x2.v}${x2.line ? ` · ${auto(x2.line)}` : ""}`]), v)}
@@ -972,9 +990,31 @@
         ${o.words ? markdown(o.words, `brain/orders/${o.n}/sketch.md`) : ""}`,
       after: (el) => {
         wireTwo(el, () => (o.version > 1 ? v : null));
-        for (const k of ["screen", "view", "state", "device", "in", "v"]) wire(el, k, (val) => choose({ [k]: val }));
+        for (const k of ["screen", "view", "state", "look", "device", "in", "v"]) wire(el, k, (val) => choose({ [k]: val }));
       },
     };
+  };
+
+  /** The list's groups. In the clerk's order (its classes, each task at its place) where the endpoint has one; by the
+   *  stage alone, in no order, where it has none. */
+  const issueGroups = (list, ordered) => {
+    if (!ordered)
+      return [
+        ["needsPerson", list.filter((x) => x.stage === "needs-human" || x.stage === "ready")],
+        ["beingBuilt", list.filter((x) => x.stage === "accepted")],
+        ["officeTurn", list.filter((x) => x.stage === "not-ready" || x.stage === "proposed")],
+        ["noPlace", list.filter((x) => !x.stage || x.stage === "on-test")],
+      ];
+    const of = (...classes) => list.filter((x) => classes.includes(x.class)).sort((x, y) => (x.place ?? Infinity) - (y.place ?? Infinity) || x.n - y.n);
+    const known = ["waiting-person", "doable", "queued", "building", "office"];
+    return [
+      ["needsPerson", of("waiting-person")],
+      ["doNow", of("doable")],
+      ["waitingTurn", of("queued")],
+      ["beingBuilt", of("building")],
+      ["officeTurn", of("office")],
+      ["noPlace", list.filter((x) => !known.includes(x.class))],
+    ];
   };
 
   // 7 the issues: the list view, read through the read-only endpoint
@@ -989,17 +1029,12 @@
     const os = orders?.orders ?? [];
     const words = f.q.trim().toLowerCase().replace(/^#/, "");
     const list = iss.tasks.filter((x) => x.open && (!f.stage || x.stage === f.stage) && (!f.prio || String(x.prio) === f.prio) && (!f.who || x.assignees.includes(f.who)) && (!words || `${x.n} ${x.title}`.toLowerCase().includes(words)));
-    const groups = [
-      ["needsPerson", list.filter((x) => x.stage === "needs-human" || x.stage === "ready")],
-      ["beingBuilt", list.filter((x) => x.stage === "accepted")],
-      ["officeTurn", list.filter((x) => x.stage === "not-ready" || x.stage === "proposed")],
-      ["noPlace", list.filter((x) => !x.stage)],
-    ];
+    const groups = issueGroups(list, iss.ordered === true);
     const people = [...new Set(iss.tasks.flatMap((x) => x.assignees))];
     const taskRow = (x) => {
       const o = os.find((y) => y.n === x.n);
       const pic = o && orderPic(o, null, "after");
-      return `<div class="row still"><span class="grow"><span class="line">${mono(`#${x.n}`)} ${auto(x.title)} ${x.stage ? label(x.stage) : `<span class="pill">–</span>`} ${prio(x.prio)}</span><span class="sub">${x.place ? `${esc(t("place", { n: x.place }))} · ` : ""}${x.assignees.map(esc).join(", ") || esc(t("nobody"))}${x.deadline ? ` · ${esc(t("due", { date: x.deadline }))}` : ""}${x.minutes ? ` · ${esc(t("minutes", { n: x.minutes }))}` : ""}${x.blockedBy ? ` · ${esc(t("blockedBy", { n: x.blockedBy }))}` : ""} · ${[o ? a(link(`/orders/${x.n}`), esc(t("brainLink"))) : "", ext(x.url, esc(t("onGitHub")))].filter(Boolean).join(" · ")}</span></span>${pic ? `<img class="pic tiny" src="${esc(pic)}" alt="">` : ""}</div>`;
+      return `<div class="row still"><span class="grow"><span class="line">${mono(`#${x.n}`)} ${auto(x.title)} ${x.stage ? label(x.stage) : `<span class="pill">–</span>`} ${x.prio ? prio(x.prio) : ""}</span><span class="sub">${x.place ? `${esc(t("place", { n: x.place }))} · ` : ""}${x.assignees.map(esc).join(", ") || esc(t("nobody"))}${x.deadline ? ` · ${esc(t("due", { date: x.deadline }))}` : ""}${x.minutes ? ` · ${esc(t("minutes", { n: x.minutes }))}` : ""}${[x.blockedBy ?? []].flat().length ? ` · ${esc(t("blockedBy", { n: [x.blockedBy].flat().map((b) => (typeof b === "number" ? `#${b}` : b)).join(", ") }))}` : ""}${x.why ? ` · ${auto(x.why)}` : ""} · ${[o ? a(link(`/orders/${x.n}`), esc(t("brainLink"))) : "", ext(x.url, esc(t("onGitHub")))].filter(Boolean).join(" · ")}</span></span>${pic ? `<img class="pic tiny" src="${esc(pic)}" alt="">` : ""}</div>`;
     };
     return {
       title: t("tabIssues"),
@@ -1007,7 +1042,7 @@
       body: `<input class="search" type="search" data-search value="${esc(f.q)}" placeholder="${esc(t("searchIssues"))}" aria-label="${esc(t("searchIssues"))}">
         <div class="chips scroll">${chip("stage", "", esc(t("allStages")), f.stage)}${["proposed", ...STAGES].map((s) => chip("stage", s, esc(t(`stage_${s}`)), f.stage)).join("")}</div>
         <div class="chips scroll">${chip("prio", "", esc(t("anyPrio")), f.prio)}${[1, 2, 3, 4].map((n) => chip("prio", n, `P${n}`, f.prio)).join("")}${people.length ? `<span class="sep"></span>${chip("who", "", esc(t("everyone")), f.who)}${people.map((p) => chip("who", p, esc(p), f.who)).join("")}` : ""}</div>
-        <p class="note">${esc(t("readFrom", { source: iss.source ?? "" }))}</p>
+        <p class="note">${esc(t("readFrom", { source: iss.source ?? "" }))}${iss.ordered === true ? "" : ` · ${esc(t("notOrdered"))}`}</p>
         ${groups.map(([k, xs]) => `${h2(esc(t(k)), xs.length)}${xs.length ? `<div class="list">${xs.map(taskRow).join("")}</div>` : empty("groupEmpty")}`).join("")}`,
       after: (el) => {
         for (const k of ["stage", "prio", "who"]) wire(el, k, (v) => choose({ [k]: v }));
@@ -1025,14 +1060,27 @@
 
   // 3.5 the design system: tokens read live from the product's root style, each part drawn by the product's own code
   const LIVE = `${BASE}/designsystem/live`;
+  /** Whether the product serves that route: not where it answers an error, and not where the Brain's own page answers
+   *  for it (a product whose catch-all route is older). */
+  const liveThere = () => {
+    if (!cache.has("@live"))
+      cache.set(
+        "@live",
+        fetch(`${LIVE}?part=none`)
+          .then(async (r) => r.ok && !(await r.text()).includes("/brain/ui/brain.js"))
+          .catch(() => false),
+      );
+    return cache.get("@live");
+  };
   pages.designsystem = async ({ parts, q }) => {
-    const [map, design] = await Promise.all([load("map"), load("design")]);
+    const [map, design, there] = await Promise.all([load("map"), load("design"), liveThere()]);
     if (!map) return noMap();
     const k = map.components;
     const dirOf = q.get("dir") ?? (isRtl() ? "rtl" : "ltr");
     const flang = q.get("in") ?? lang;
     const src = (part, w) => `${LIVE}?${new URLSearchParams({ part, lang: flang, dir: dirOf, width: String(w) })}`;
     const switcher = `<div class="bar2">${seg("in", SITE.languages.map((l) => [l, esc(t(`lang_${l}`))]), flang, t("language"))}${seg("dir", [["rtl", "rtl"], ["ltr", "ltr"]], dirOf, t("direction"))}</div>`;
+    const noLive = `<p class="note">${esc(t("noLiveRoute"))}</p>`;
     if (parts[1]) {
       const part = k.parts.find((x) => x.part === parts[1]) ?? (k.list.find((c) => c.name === parts[1]) ? { part: parts[1], covers: [parts[1]], journey: "" } : null);
       if (!part) return notFound();
@@ -1042,7 +1090,7 @@
         title: part.part,
         back: link("/designsystem"),
         wide: true,
-        body: `${switcher}<p class="note" dir="auto">${esc(part.journey)}</p><div class="pair">${[390, 1280].map((w) => `<figure><figcaption>${w}</figcaption>${frame(src(part.part, w), w === 390 ? "phone" : "desktop", "kitframe")}</figure>`).join("")}</div>
+        body: `${there ? switcher : noLive}<p class="note" dir="auto">${esc(part.journey ?? "")}</p><div class="pair">${(there ? [390, 1280] : []).map((w) => `<figure><figcaption>${w}</figcaption>${frame(src(part.part, w), w === 390 ? "phone" : "desktop", "kitframe")}</figure>`).join("")}</div>
           ${cs.map((c) => `<section class="hero"><h3>${mono(c.name)} <span class="pill">${esc(t(c.native ? "nativeOwn" : "sameCode"))}</span></h3><dl class="facts"><dt>${esc(t("file"))}</dt><dd>${fileLink(c.file)}</dd><dt>${esc(t("usedBy"))}</dt><dd>${c.files.map((f) => fileLink(f, mono(f.split("/").pop()))).join(" · ") || "—"}</dd></dl>${on(c).length ? `${h2(esc(t("onScreens")), on(c).length)}<div class="strip">${on(c).map((s) => thumb(map, s, s.roles[0])).join("")}</div>` : ""}</section>`).join("")}`,
         after: (el) => {
           wire(el, "in", (x) => choose({ in: x }));
@@ -1058,8 +1106,8 @@
       wide: true,
       body: `${notRead(k)}<p class="note">${esc(t("kitCount", { n: k.list.length, index: k.index ?? "—", m: k.list.filter((c) => c.native).length }))}</p>
         <input class="search" type="search" data-search value="${esc(q.get("q") ?? "")}" placeholder="${esc(t("searchKit"))}" aria-label="${esc(t("searchKit"))}">
-        ${h2(esc(t("tokens")))}<div id="tokens" class="tokens"><p class="note">${esc(t("loading"))}</p></div>
-        ${h2(esc(t("parts")), tiles.length)}${switcher}<div class="kgrid">${tiles.map((p) => `<a class="ktile" href="${esc(link(`/designsystem/${p.part}`))}"><span class="kbox"><iframe tabindex="-1" loading="lazy" src="${esc(src(p.part, 390))}" title="${esc(p.part)}"></iframe></span><span class="cap"><b>${esc(p.covers.join(" · "))}</b><span class="note" dir="auto">${esc(p.journey)}</span></span></a>`).join("") || empty("noComponent")}</div>
+        ${h2(esc(t("tokens")))}<div id="tokens" class="tokens">${there ? `<p class="note">${esc(t("loading"))}</p>` : noLive}</div>
+        ${h2(esc(t("parts")), tiles.length)}${there ? switcher : ""}<div class="kgrid">${tiles.map((p) => `<a class="ktile" href="${esc(link(`/designsystem/${p.part}`))}">${there ? `<span class="kbox"><iframe tabindex="-1" loading="lazy" src="${esc(src(p.part, 390))}" title="${esc(p.part)}"></iframe></span>` : ""}<span class="cap"><b>${esc(p.covers.join(" · "))}</b><span class="note" dir="auto">${esc(p.journey)}</span></span></a>`).join("") || empty("noComponent")}</div>
         ${alone.length ? `${h2(esc(t("usedInside")), alone.length)}<div class="list">${alone.map((c) => row(link(`/designsystem/${c.name}`), mono(c.name))).join("")}</div>` : ""}
         ${h2(esc(t("designRules")))}<ul class="md-list"><li>${esc(t("rule390"))}</li><li>${esc(t("ruleKit"))}</li><li>${esc(t("ruleStates"))}</li><li>${esc(t("ruleMemory"))}</li></ul>${design?.text ? markdown(design.text, "brain/design.md") : ""}`,
       after: (el) => {
@@ -1087,7 +1135,7 @@
             f.style.transform = `scale(${k2})`;
           };
         });
-        readTokens($("#tokens", el));
+        if (there) readTokens($("#tokens", el));
       },
     };
   };
@@ -1461,7 +1509,7 @@
     const el = e.target.closest("a[href]");
     if (!el || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || el.target) return;
     const u = new URL(el.href, location.href);
-    if (u.origin !== location.origin || !(u.pathname === BASE || u.pathname.startsWith(`${BASE}/`)) || /^\/brain\/(files|data|ui|api|designsystem\/live|sketch)\b/.test(u.pathname) || u.pathname.endsWith(".json")) return;
+    if (u.origin !== location.origin || !(u.pathname === BASE || u.pathname.startsWith(`${BASE}/`)) || /^\/brain\/(files|data|ui|api|designsystem\/live|orders\/\d+\/sketch)\b/.test(u.pathname) || u.pathname.endsWith(".json")) return;
     e.preventDefault();
     go(u.pathname + u.search + u.hash);
   });
