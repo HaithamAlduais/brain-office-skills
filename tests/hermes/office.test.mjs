@@ -278,9 +278,18 @@ describe("the office's own commands", () => {
       // and what it does not protect, said in the code's own terms
       assert.match(shared.said, /what this does NOT protect: a sketch's pull request .* is still merged with no word; and a marker typed by hand under this login .* is taken as the office's own: it can move an order, and on any collaborator's pull request that says «merge when green» it can stand for the office's own verdict/);
       assert.equal(loadSettings(join(dir, "a.json")).sharedLogin, true);
-      const own = run(["init", "--repo", "o/trial", "--lineup", "openrouter", "--login", "the-office", "--own-account", ...CHECKS, "--settings", join(dir, "b.json")]);
+      const own = run(["init", "--repo", "o/trial", "--lineup", "openrouter", "--login", "the-office", "--own-account", "--plan-owner", "a-person", ...CHECKS, "--settings", join(dir, "b.json")]);
       assert.match(own.said, /the office writes as the-office, a GitHub account of its own/);
       assert.equal(loadSettings(join(dir, "b.json")).sharedLogin, false);
+      // whose orders run: the person's, from their own login or named beside an account of the office's; everybody's only when said
+      assert.match(shared.said, /only a-person's orders run on it \(«planOwner»\)/);
+      assert.deepEqual(["a.json", "b.json"].map((f) => { const s = loadSettings(join(dir, f)); return [s.planOwner, s.sharedKey]; }), [["a-person", false], ["a-person", false]]);
+      const init = (...more) => run(["init", "--repo", "o/trial", "--lineup", "openrouter", "--login", "the-office", "--own-account", ...more, ...CHECKS, "--settings", join(dir, "d.json")]);
+      assert.match(init().said, /--plan-owner is the GitHub login of the person whose plan or key the office runs on/);
+      assert.match(init("--plan-owner", "a-person", "--shared-key").said, /say two things/);
+      assert.match(init("--shared-key").said, /everybody's orders run on it/);
+      assert.deepEqual([loadSettings(join(dir, "d.json")).planOwner, loadSettings(join(dir, "d.json")).sharedKey], [null, true]);
+      assert.match(words(status(join(dir, "d.json"))), /^Whose orders run: everybody's \(a shared key\)\.$/m);
       // hand-written settings with no App and no word on it: shared, the stricter way
       const raw = JSON.parse(readFileSync(join(dir, "b.json"), "utf8")); delete raw.sharedLogin;
       writeFileSync(join(dir, "c.json"), JSON.stringify(raw));

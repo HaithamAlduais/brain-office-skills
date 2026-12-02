@@ -5,6 +5,7 @@
 //       the ready line-ups of models a person picks from (lineups/*.json)
 //   node skills/brain/hermes/office.mjs init --repo <owner/name> --lineup <name> [--test test] [--live main] [--checks "<cmd>"]
 //                                       [--login <the GitHub login the office writes as>] [--settings <file>] [--hermes <program>]
+//                                       [--plan-owner <the login whose orders run> | --shared-key]
 //       the settings ~/.office/office.json, made from a line-up and the person's answers; only when there are none yet
 //       (an existing file is never written). Keys go by name only.
 //   node skills/brain/hermes/office.mjs status [--json] [--settings <file>]
@@ -30,7 +31,7 @@ export function lineups() {
 }
 
 /** The settings a line-up and the person's answers make. «@home» in a line-up is the Hermes home's own model. */
-export function settingsFrom({ lineup, repo, test = "test", live = "main", checks, checksFiles = [], login, sharedLogin = true, home = { provider: null, model: null }, office = join(homedir(), ".office") }) {
+export function settingsFrom({ lineup, repo, test = "test", live = "main", checks, checksFiles = [], login, sharedLogin = true, planOwner, sharedKey = false, home = { provider: null, model: null }, office = join(homedir(), ".office") }) {
   const l = lineups()[lineup];
   if (!l) throw new Error(`no line-up «${lineup}»: one of ${Object.keys(lineups()).join(", ")}`);
   const at = (v) => (v === "@home" ? (home.provider ?? null) : v);
@@ -38,7 +39,7 @@ export function settingsFrom({ lineup, repo, test = "test", live = "main", check
   if (JSON.stringify(l).includes("@home") && !(home.provider && home.model)) throw new Error(`the line-up «${lineup}» takes the Hermes home's own model, and the home names none (hermes model)`);
   const slug = String(repo).replace("/", "-");
   return {
-    officeLogin: login, sharedLogin, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", sketchLimit: 7, sentBackStop: 0.3,
+    officeLogin: login, sharedLogin, ...(sharedKey ? { sharedKey } : planOwner ? { planOwner } : {}), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", sketchLimit: 7, sentBackStop: 0.3,
     lineup,
     repos: [{ repo, test, live, ...(checks ? { checks } : {}), checksFiles, clone: join(office, "clones", slug), workdir: join(office, "agents", slug), testSecretsByName: [] }],
     // (the merger and the cleaner are written with their hour «off»: the person turns each on)
@@ -93,7 +94,7 @@ export function status(file = defaultSettings(), now = Date.now()) {
     ...(age !== null && age > 10 ? [`the dispatcher's last pass was ${Math.round(age)} minutes ago: is its timer on? «systemctl --user status office-dispatch.timer»`] : []),
     ...roles.filter((r) => r.cannot).map((r) => `${r.role}: ${r.cannot}`),
   ];
-  return { set: true, repos: s.repos.map((r) => r.repo), lineup: readJson(file)?.lineup ?? null, roles, lastPass: pass?.at ?? null, failed: pass?.failed ?? null,
+  return { set: true, repos: s.repos.map((r) => r.repo), lineup: readJson(file)?.lineup ?? null, whose: s.sharedKey ? "everybody's (a shared key)" : s.planOwner ? `${s.planOwner}'s alone` : "everybody's: the settings name no «planOwner» (a personal plan may work its owner's orders only)", roles, lastPass: pass?.at ?? null, failed: pass?.failed ?? null,
     running: pass?.running ?? [], waiting: pass?.waiting ?? [], daily: Object.fromEntries(DAILY.map((r) => [r, s.roles[r]?.at ?? "off"])), notes: pass?.notes ?? [], cannotRun: reasons };
 }
 
@@ -102,7 +103,7 @@ export function words(st) {
   if (!st.set) return `The office is not set up. ${st.why}`;
   const out = [`The office · ${st.repos.join(", ")}${st.lineup ? ` · models: ${lineups()[st.lineup]?.title ?? st.lineup}` : ""}`];
   out.push(st.lastPass ? `Last pass of the dispatcher: ${st.lastPass.slice(0, 16).replace("T", " ")} UTC${st.failed ? ` (${st.failed} issue${st.failed > 1 ? "s" : ""} stopped)` : ""}` : "The dispatcher has not run a pass yet.");
-  out.push("", "The roles:");
+  out.push(`Whose orders run: ${st.whose}.`, "", "The roles:");
   for (const r of st.roles) out.push(`  ${r.role.padEnd(9)} ${r.model}${r.vision ? ` (pictures: ${r.vision})` : ""} — ${r.proven ? "proven" : r.why}`);
   out.push("", st.running.length ? "Running or waiting to start:" : "Nothing runs now.");
   for (const t of st.running) out.push(`  ${t.kind} of ${t.repo}${t.issue ? `#${t.issue}` : ""} (round ${t.round}): ${t.role}, ${t.status}`);
@@ -151,12 +152,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       if (absent.length) throw new Error(`these checks files are not files on ${repo}'s ${test} branch: ${absent.join(", ")} (a file each, never a folder)`);
       if (!checksFiles.length) throw new Error(`no file on ${repo}'s ${test} branch defines the checks command «${checks}» (its manifest, the scripts it names): name them with --checks-files a,b. Without them the checker would run a change's own checks`);
       const own = args.includes("--own-account");
+      // whose orders run: the owner of the plan or the key, unless they say it is a key for everybody's
+      const sharedKey = args.includes("--shared-key");
+      const planOwner = sharedKey ? undefined : opt("plan-owner") ?? (own || login.endsWith("[bot]") ? undefined : login);
+      if (sharedKey && opt("plan-owner")) throw new Error("--plan-owner and --shared-key say two things: one person's orders run on this office, or everybody's");
+      if (!sharedKey && !planOwner) throw new Error("--plan-owner is the GitHub login of the person whose plan or key the office runs on: their orders alone run. Everybody's only with --shared-key (a key that bills by use, with a monthly limit)");
       // where the product's database changes live: the common places, and the person's own; none only when they say the
       // product has no database
       const noDatabase = args.includes("--no-database");
       if (noDatabase && opt("database-files")) throw new Error("--no-database and --database-files say two things: the product has a database or it has none");
       const databaseFiles = noDatabase ? [] : [...new Set([...DEFAULT_DATABASE, ...String(opt("database-files") ?? "").split(",").map((x) => x.trim()).filter(Boolean)])];
-      const s = { ...settingsFrom({ lineup, repo, test, live: opt("live") ?? "main", checks, checksFiles, login, sharedLogin: !own, home, office: dirname(file) }), ...(noDatabase ? { noDatabase: true } : {}) };
+      const s = { ...settingsFrom({ lineup, repo, test, live: opt("live") ?? "main", checks, checksFiles, login, sharedLogin: !own, planOwner, sharedKey, home, office: dirname(file) }), ...(noDatabase ? { noDatabase: true } : {}) };
       s.repos[0].databaseFiles = databaseFiles;
       settingsOf(s, file);  // checked whole BEFORE anything is written: a key's value pasted into an answer is never on disk
       const { mkdirSync } = await import("node:fs");
@@ -176,6 +182,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
           `  - the office merges no build without your word: «merge <its head>» on its pull request, from this login or one of the repository's people (it says the exact line each time);`,
           `  - what this does NOT protect: a sketch's pull request (it adds only the order's own folder, and passes the office's two checks) is still merged with no word; and a marker typed by hand under this login (a comment whose first line is <!-- office:… -->) is taken as the office's own: it can move an order, and on any collaborator's pull request that says «merge when green» it can stand for the office's own verdict, so that pull request is merged with no checker run.`,
           `  To give the office an identity of its own instead: a GitHub App of its own (officeApp in the settings), or a second GitHub account no person uses, signed in here with gh; then run setup again with --own-account`].join("\n"));
+      console.log(sharedKey ? "everybody's orders run on it («sharedKey»): only on a key that bills by use, with its monthly limit set first; never on a personal plan"
+        : `only ${planOwner}'s orders run on it («planOwner»): a personal plan may not work for others. Another person's order waits, and the office's page names it`);
       // what it made, for «undo»: the settings are taken off only while they are as it made them
       rmSync(join(dirname(file), ".office-made.json"), { force: true });
       writeNew(join(dirname(file), ".office-made.json"), `${JSON.stringify({ settings: sha(text) })}\n`);
@@ -197,7 +205,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       const dir = dirname(file);
       const dry = args.includes("--dry-run");
       const gone = (f, why = "") => { if (!existsSync(f)) return; console.log(`  ${dry ? "would remove" : "removed"}: ${f}${why}`); if (!dry) rmSync(f, { force: true }); };
-      for (const f of ["model-check.json", "status.json", "cannot-run.json", "dispatch.lock", "dispatch.flock"]) gone(join(dir, f));
+      for (const f of ["model-check.json", "status.json", "cannot-run.json", "ground.json", "dispatch.lock", "dispatch.flock"]) gone(join(dir, f));
       const made = readJson(join(dir, ".office-made.json"));
       if (existsSync(file)) {
         if (made?.settings && made.settings === sha(readFileSync(file, "utf8"))) gone(file, " (as setup made it)");

@@ -85,6 +85,10 @@ export function settingsOf(raw, file) {
   try { new Intl.DateTimeFormat("en-CA", { timeZone: timezone }); } catch { fail(`«timezone» ${timezone} is not a time zone`); }
   const abs = (p) => typeof p === "string" && isAbsolute(p) && !p.split(/[\\/]/).includes("..");
   const within = (a, b) => { const rel = relative(a, b); return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel)); };
+  // whose orders run: a personal plan's owner alone, or everybody who may order (the owner's decision, on a key that bills
+  // by use). A file that says neither, as one made before this, runs them all, and the office's page says so
+  if (raw.planOwner !== undefined && !/^[A-Za-z0-9-]{1,39}$/.test(String(raw.planOwner))) fail("«planOwner» is the one GitHub login whose orders run on this office's plan");
+  if (raw.planOwner !== undefined && raw.sharedKey === true) fail("«planOwner» and «sharedKey» say two things: one person's orders run on this office, or everybody's");
   const repos = (Array.isArray(raw.repos) ? raw.repos : []).map((r, i) => {
     const at = r?.repo ?? `repos[${i}]`;
     if (!REPO.test(String(r?.repo))) fail(`${at}: «repo» is not owner/repo`);
@@ -192,6 +196,7 @@ export function settingsOf(raw, file) {
   // the person's cannot be told apart on GitHub, so the office merges no build without the person's word on it
   const sharedLogin = officeApp ? false : raw.sharedLogin !== false;
   return { file, dir: dirname(file), modelCheck: join(dirname(file), "model-check.json"), officeLogin: raw.officeLogin, officeApp, sharedLogin, timezone,
+    planOwner: raw.planOwner ?? null, sharedKey: raw.sharedKey === true,
     sketchLimit: Number.isInteger(raw.sketchLimit) && raw.sketchLimit >= 0 ? raw.sketchLimit : 7,
     sentBackStop: typeof raw.sentBackStop === "number" && raw.sentBackStop > 0 && raw.sentBackStop <= 1 ? raw.sentBackStop : 0.3,
     repos, endpoints, plans, roles };

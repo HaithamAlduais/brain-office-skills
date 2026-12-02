@@ -71,7 +71,7 @@ if (a === "api") {
   if ((m = /^repos\/([^/]+\/[^/]+)\/issues$/.exec(route))) {
     const r = repo(m[1]);
     lines(Object.values(r.issues).filter((i) => (q.state === "all" || i.state === q.state) && (!q.labels || i.labels.includes(q.labels)))
-      .map((i) => (q.since && !String(flag("--jq")).includes("body") ? { number: i.number } : { number: i.number, title: i.title, body: i.body, labels: i.labels, author: i.author, assoc: i.assoc, milestone: i.milestone ?? null, created_at: i.created_at, updated_at: i.created_at })));
+      .map((i) => (q.since && !String(flag("--jq")).includes("body") ? { number: i.number } : { number: i.number, title: i.title, body: i.body, labels: i.labels, author: i.author, assoc: i.assoc, milestone: i.milestone ?? null, due: i.due ?? null, about: null, waits: (i.blockedBy ?? []).filter((x) => r.issues[x]?.state === "open").length, created_at: i.created_at, updated_at: i.created_at })));
   }
   if ((m = /^repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/comments$/.exec(route))) {
     const r = repo(m[1]);
@@ -80,7 +80,7 @@ if (a === "api") {
   if ((m = /^repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/events$/.exec(route))) lines((repo(m[1]).issues[m[2]] ?? fail("HTTP 404")).events);
   if ((m = /^repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/dependencies\/blocked_by$/.exec(route))) {
     const r = repo(m[1]);
-    lines((r.issues[m[2]].blockedBy ?? []).filter((x) => r.issues[x]?.state === "open").map((x) => ({ number: x })));
+    lines((r.issues[m[2]].blockedBy ?? []).filter((x) => r.issues[x]).map((x) => ({ number: x, state: r.issues[x].state, repo: r.name })));
   }
   if ((m = /^repos\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(route))) {
     const it = repo(m[1]).issues[m[2]];
@@ -91,8 +91,11 @@ if (a === "api") {
   }
   if ((m = /^repos\/([^/]+\/[^/]+)\/labels$/.exec(route))) out(repo(m[1]).labels.join("\n") + "\n");
   if ((m = /^repos\/([^/]+\/[^/]+)\/collaborators\/([^/]+)$/.exec(route))) { if (w.people.includes(m[2])) out(""); fail("gh: Not Found (HTTP 404)"); }
+  // the pull request that put a commit on its base (by its merge commit alone: the stand-in knows no rebase)
+  if ((m = /^repos\/([^/]+\/[^/]+)\/commits\/([0-9a-f]{40})\/pulls$/.exec(route))) lines(Object.values(repo(m[1]).pulls).filter((p) => p.merged && (p.commits ?? [p.merge_commit_sha]).includes(m[2])).map((p) => ({ base: p.base })));
   if ((m = /^repos\/([^/]+\/[^/]+)\/pulls$/.exec(route))) {
     const r = repo(m[1]);
+    if (q.state === "closed") lines(Object.values(r.pulls).filter((p) => p.merged && p.base === q.base && !p.commits).map((p) => ({ sha: p.merge_commit_sha })));
     lines(Object.values(r.pulls).filter((p) => p.state === q.state && p.base === q.base).map((p) => { const v = pullView(r, p); return { number: v.number, title: p.title, body: p.body, draft: !!p.draft, head: v.head, headRef: p.headRef, headRepo: v.headRepo, author: p.author, assoc: p.assoc }; }));
   }
   if ((m = /^repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/files$/.exec(route))) {
@@ -175,11 +178,9 @@ if (a === "pr" && b === "merge") {
   if (flag("--match-head-commit") !== v.head) fail("Head branch was modified. Review and try the merge again.");
   if (p.state !== "open") fail(`Pull request #${p.number} is not open`);
   const base = headOf(r, p.base);
-  let merged;
-  try { git(r.origin, "merge-base", "--is-ancestor", base, v.head); merged = v.head; } catch {
-    const tree = git(r.origin, "merge-tree", "--write-tree", base, v.head);
-    merged = git(r.origin, "commit-tree", tree.split("\n")[0], "-p", base, "-p", v.head, "-m", `Merge #${p.number}`);
-  }
+  // always a merge commit of its own, as «--merge» makes it
+  const tree = git(r.origin, "merge-tree", "--write-tree", base, v.head);
+  const merged = git(r.origin, "commit-tree", tree.split("\n")[0], "-p", base, "-p", v.head, "-m", `Merge #${p.number}`);
   git(r.origin, "update-ref", `refs/heads/${p.base}`, merged, base);
   if (args.includes("--delete-branch")) git(r.origin, "update-ref", "-d", `refs/heads/${p.headRef}`);
   Object.assign(p, { state: "closed", merged: true, head: v.head, merge_commit_sha: merged });

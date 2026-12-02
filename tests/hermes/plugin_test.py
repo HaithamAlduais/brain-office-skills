@@ -104,9 +104,16 @@ class Plugin(unittest.TestCase):
         text = self.settings.read_text()
         self.assertEqual(s["repos"][0]["checksFiles"], ["package.json", "test.mjs"], "the checks' own files, found")
         self.assertEqual(s["sharedLogin"], True, "no account of its own named: the stricter way")
+        self.assertEqual(s["planOwner"], "a-login", "a personal plan works its owner's orders")
         self.assertEqual(self.run_cli("setup", "--repo", "o/other", "--lineup", "openrouter"), 0)
         self.assertEqual(self.settings.read_text(), text)
         self.assertEqual(len(self.ran), 2)
+
+    def test_whose_orders_run_is_asked_and_kept(self):
+        self.assertEqual(self.run_cli("setup", "--repo", "o/trial", "--lineup", "openrouter", "--login", "the-office", "--own-account", *self.checks), 2, "an account of its own, and no person named")
+        self.assertFalse(self.settings.exists())
+        self.assertEqual(self.run_cli("setup", "--repo", "o/trial", "--lineup", "openrouter", "--login", "the-office", "--own-account", "--plan-owner", "a-person", *self.checks), 0)
+        self.assertEqual(json.loads(self.settings.read_text())["planOwner"], "a-person")
 
     def test_a_dry_run_writes_no_settings(self):
         self.assertEqual(self.run_cli("setup", "--repo", "o/trial", "--lineup", "openrouter", "--checks", "npm test", "--dry-run"), 0)
