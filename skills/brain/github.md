@@ -155,8 +155,8 @@ blank_issues_enabled: true
 | Priority | `now` (today only) · `prio:1` important and urgent · `prio:2` important · `prio:3` urgent · `prio:4` normal; no prio label counts as `prio:4` |
 | Other labels | `whole` · `repeat` · `waiting` · `area:<name>` (tags, filter only) · `cat:<name>` |
 | Lines an issue may carry, each at the start of its own line, above the first `##` heading | `Deadline: YYYY-MM-DD` · `Start: YYYY-MM-DD` · `Minutes: N` · `Per day: N` · `Repeat: <rule>` · `From: YYYY-MM-DD` · `Until: YYYY-MM-DD` · `Follow-up: YYYY-MM-DD` · `Mends: #n` · `Changes: #n` |
-| «Before what» | GitHub's «blocked by»: `gh issue edit <n> --repo <R> --add-blocked-by <m>` (GitHub refuses a circle) |
-| A collaborator's comment whose first word is… | `done` · `skip` · `later` · `after #n`: it changes the booked days |
+| «Before what» | GitHub's «blocked by»: `gh issue edit <n> --repo <R> --add-blocked-by <m>` (gh 2.94 or later; GitHub refuses a circle). Over REST, also in a cloud session: `scheduling.md`, section 5 |
+| A collaborator's comment whose first word is… | `done [N] [date]` · `skip [date]` · `later` · `after #n`: what each does, and when it is refused, is `scheduling.md`, section 5 |
 | «Say what is wrong» | a comment whose first word is `wrong:`, plus the label back to `not-ready` |
 | Comment markers: the first line of an office comment, exactly one per comment | `<!-- office:questions round=K -->` · `<!-- office:sketch round=K -->` · `<!-- office:build round=K -->` · `<!-- office:verdict yes round=K -->` · `<!-- office:verdict no round=K -->` · `<!-- office:verdict human round=K -->` · `<!-- office:on-test -->` · `<!-- office:review -->` · `<!-- office:change -->` · `<!-- office:change handed -->` · `<!-- office:circle -->` · `<!-- office:conflict -->` |
 | A marker's second line | `@<login>` of the person it waits for (the writer; for `review`, the reviewer) |
@@ -341,9 +341,10 @@ gh issue close <n> --repo <R>
 | They say | You do |
 |---|---|
 | a wish, a fault, an idea | A above, then B |
-| «add …» in a few words | an issue from their words, unchanged, labels `office` `not-ready` |
-| «which tasks can be done now?» | the clerk's list, in its order, each with why it stands there, its sketch's pictures and its `/brain` link (scheduling.md) |
-| «is there anything for me?» | every `needs-human` and `ready` issue, theirs first (writer or assignee), with the office's questions, and how many orders are `proposed` (scheduling.md) |
+| «add …» in a few words | their words to a file, then `clerk.mjs add <R> --from words.txt` (`scheduling.md`, section 7) |
+| «which tasks can be done now?» | `clerk.mjs now <R>`: in order, each with its reason, its pictures and its `/brain` link (`scheduling.md`, section 1) |
+| «is there anything for me?» | `clerk.mjs now <R> --for <their login>`: theirs first, with the office's questions; and how many orders are `proposed` |
+| «why is #12 there?» | `clerk.mjs why <R>#12` |
 | «answer #12: 1, 2, the second» | one comment with the answers, by number **and written in full** |
 | «accept #12» / «accept #12 v2» | D above |
 | «#12 is wrong: …» | D above, the `wrong:` comment |
@@ -421,7 +422,7 @@ GitHub may show a banner that billing has a problem, or a repository may have Ac
 ### 3.12 Milestones and a project board
 
 Neither is required.
-- **A milestone** holds the pieces of a big order: MVP 1, MVP 2 … final, each one journey that can be released alone. Make it with `gh api repos/<R>/milestones -F title=@title.txt`. Each piece's issue and its pull requests carry it, and a later piece is «blocked by» the one before.
+- **A milestone** holds the pieces of a big order: MVP 1, MVP 2 … final, each one journey that can be released alone. Make it with `gh api repos/<R>/milestones -F title=@title.txt`. Each piece's issue and its pull requests carry it, and a later piece is «blocked by» the one before. Its due date counts as a deadline of every order in it, and a line `Start: YYYY-MM-DD` in its description opens its period (`scheduling.md`, section 4).
 - **A project board,** only where the person wants one: `gh project item-add <project number> --owner <owner> --url <issue url>` for each order. Its columns are the person's; the stage labels stay the truth.
 
 ### 3.13 A proposed order: words from outside, and who takes them

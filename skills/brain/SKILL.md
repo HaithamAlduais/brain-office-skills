@@ -58,7 +58,7 @@ description: 'Use when someone says "set up the Brain", "connect the Brain", "se
    4. Take the pictures and name the screens (`map.md`), then show the closing check (`setup-brain.md`, section 7).
    5. **Then go on with their order in the same sitting.**
 3. **Brain there:** read `brain/memory/state.md` when there is one, then go to the order (section 5). «Work now» writes nothing into the product to start: no role files, no guide.
-4. **«What can be done now?», «is there anything for me?», or no order named:** `scheduling.md`. The next order is the clerk's first doable one, never simply the oldest.
+4. **«What can be done now?», «is there anything for me?», «why is #12 there?»:** `node <skill>/clerk/clerk.mjs now <R> [--for <their login>]` (`scheduling.md`). Run it once at the start of a sitting too, and say in a line or two what waits for them. **No order named:** `… next <R>`, and take the first; one marked «begun already» is gone on with, never started again. Which order is next is computed, never guessed, and never simply the oldest.
 5. **«Set up the office»:** section 7. **«Release», «put it live»:** `release.md`.
 
 ## 4. The master's rules
