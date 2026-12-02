@@ -281,7 +281,8 @@ export function structure(files) {
 export function components(root, files) {
   const named = /Kit index:\s*`([^`]+)`/.exec(read(join(root, "brain", "design.md")) ?? "")?.[1];
   const app = office(root).app;
-  const index = [named, ...["packages/ui/src/index.ts", "packages/ui/src/index.tsx", "src/components/index.ts", "components/index.ts"].map((p) => `${app}/${p}`)].find((p) => p && files.includes(p));
+  const under = app === "." ? "" : `${app}/`;
+  const index = [named, ...["packages/ui/src/index.ts", "packages/ui/src/index.tsx", "src/components/index.ts", "components/index.ts"].map((p) => `${under}${p}`)].find((p) => p && files.includes(p));
   if (!index) return { index: null, list: [], parts: [], notRead: "no kit index: name it in brain/design.md as «Kit index: `path`»" };
   const code = read(join(root, index)) ?? "";
   const names = [...new Set([...code.matchAll(/export\s+(?:async\s+)?(?:function|const|class)\s+([A-Z]\w*)/g), ...code.matchAll(/export\s*\{([^}]+)\}/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(/\s+as\s+/).pop())).filter((n) => /^[A-Z]/.test(n)))];
@@ -291,7 +292,7 @@ export function components(root, files) {
   } catch {
     parts = [];
   }
-  const users = files.filter((f) => f.startsWith(`${app}/`) && /\.(tsx|jsx)$/.test(f) && f !== index).map((f) => [f, read(join(root, f)) ?? ""]);
+  const users = files.filter((f) => f.startsWith(under) && !f.startsWith("brain/") && /\.(tsx|jsx)$/.test(f) && f !== index).map((f) => [f, read(join(root, f)) ?? ""]);
   const list = names.map((name) => {
     const by = users.filter(([, t]) => new RegExp(`<${name}\\b`).test(t)).map(([f]) => f);
     return { name, file: index, native: files.includes(index.replace(/\.(tsx?|jsx?)$/, ".native.$1")), part: parts.find((p) => p.covers?.includes(name))?.part ?? null, files: by };
@@ -319,6 +320,21 @@ export const ORDER_PICTURE = /^(?:v(\d+)\/)?(?:pictures\/)?([A-Za-z0-9-]+)\.([a-
 
 /** A sketch's saved page, from its order's folder: [v<k>/]<name>.html, the one place the /brain route serves one. */
 export const SAVED_PAGE = /^(?:v\d+\/)?[\w.-]+\.html$/;
+
+/** A sketch drawn from the product's own components: [v<k>/]sketch.tsx, with the data.json beside it (its made-up data
+ *  per state). The product's route /brain/orders/<n>/sketch draws it. */
+export const LIVE_SKETCH = /^(?:v(\d+)\/)?sketch\.tsx$/;
+
+/** What a sketch's code must not do: it is drawn on made-up data only, and never asks a back end for anything. */
+export function sketchFaults(code) {
+  const rules = [
+    [/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b/, "calls out"],
+    [/["']use server["']/, "holds a server action"],
+    [/\bprocess\.env\b/, "reads the environment"],
+    [/from\s+["'](?:next\/(?:headers|server)|server-only|node:[^"']+|fs|pg|@prisma\/client|@supabase\/[^"']+|axios)["']/, "imports a way to the back end"],
+  ];
+  return rules.filter(([re]) => re.test(code)).map(([, what]) => what);
+}
 
 /** A title as {en, ar}: one written so is kept; a plain text goes under the language its own letters are of. Null for none. */
 export function titleIn(title) {
@@ -404,6 +420,15 @@ export function orders(root, files) {
       sketch: sketch?.screens ? { ...sketch, screens: sketch.screens.map((s) => { const title = titleIn({ ...titleIn(s.title), ...titleIn(told?.screens?.[s.id]) }); return { ...s, title, named: Boolean(title) }; }) } : sketch,
       // the saved pages a sketch may hold (a change on an existing screen): opened sandboxed, never with the site's origin
       pages: own.filter((f) => SAVED_PAGE.test(f)).map((f) => `${dir}${f}`),
+      // the sketches drawn from the product's own components: each version's, with the states of its data.json
+      live: own
+        .map((f) => [f, LIVE_SKETCH.exec(f)])
+        .filter(([, m]) => m)
+        .map(([f, m]) => {
+          const data = json(f.replace(/sketch\.tsx$/, "data.json"));
+          const states = data?.states && typeof data.states === "object" && !Array.isArray(data.states) ? Object.keys(data.states) : [];
+          return { v: m[1] ? Number(m[1]) : 1, file: `${dir}${f}`, states };
+        }),
       words,
       pictures,
       pulls,
@@ -751,6 +776,10 @@ export async function review(root, { strict = false } = {}) {
   if (covered.unnamed.length) lines.push(`${covered.unnamed.length} of ${covered.screens} screens have no name in each language: ${covered.unnamed.slice(0, 6).join(", ")}${covered.unnamed.length > 6 ? " …" : ""} (brain/screens.json, or the screens reader)`);
   for (const id of Object.keys(screenNotes(root).notes)) if (!ids.has(id)) lines.push(`brain/screens.json: ${id} is no screen`);
   for (const x of orderList) {
+    for (const l of x.live) {
+      if (!l.states.length) failed.push(`${l.file}: no data.json beside it with its made-up data per state ({"states": {"with-data": …}})`);
+      for (const what of sketchFaults(read(join(root, ...l.file.split("/"))) ?? "")) failed.push(`${l.file}: it ${what}: a sketch is drawn on made-up data only`);
+    }
     if (!x.stage) lines.push(`brain/orders/${x.n}: no stage (order.json): without a token the map cannot say where it stands`);
     for (const s of x.sketch?.screens ?? [])
       if (!s.named) lines.push(`brain/orders/${x.n}/sketch.json: the screen ${s.id ?? "?"} has only an id: give it a title in each language`);

@@ -409,7 +409,7 @@ test("a mark's where and what are shown in the page's language when the sketch g
 
 test("a saved page is listed by the bundle exactly where the /brain route serves one: one rule in both", async () => {
   const { SAVED_PAGE } = await import("../skills/brain/brain-ui/brain.mjs");
-  const route = readFileSync(fileURLToPath(new URL("../skills/brain/pages.md", import.meta.url)), "utf8");
+  const route = readFileSync(fileURLToPath(new URL("../skills/brain/routes/next/pages.route.ts", import.meta.url)), "utf8");
   const served = new Function(`return ${/const SAVED_PAGE = (\/.+\/);/.exec(route)[1]};`)();
   for (const rel of ["home.after.390.en.html", "v2/home.after.1280.ar.html", "pictures/home.html", "deep/er/page.html", "v2/pictures/a.html", "../x.html", "page.htm"])
     assert.equal(SAVED_PAGE.test(rel), served.test(`orders/47/${rel}`), rel);

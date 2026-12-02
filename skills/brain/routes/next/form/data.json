@@ -1,0 +1,7 @@
+{
+  "states": {
+    "with-data": { "books": [{ "title": { "en": "A made-up book", "ar": "كتاب مخترع" } }] },
+    "empty": { "books": [] }
+  },
+  "roles": ["member"]
+}
