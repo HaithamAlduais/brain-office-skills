@@ -17,10 +17,10 @@ describe("the plugin's copies of the skill", () => {
     assert.deepEqual(old(), [], "old copies: run node skills/brain/hermes/copies.mjs");
   });
   it("hold every file the role texts name in the skill's folder", () => {
-    const named = new Set(["setup-brain.md", "pages.md"]);
+    const named = new Set(["setup-brain.md", "pages.md", "folder.md", "founding.md"]);
     for (const f of readdirSync(join(HERMES, "roles"))) {
       const text = readFileSync(join(HERMES, "roles", f), "utf8");
-      for (const m of text.matchAll(/\b((?:checks|reviewers|map|pages|setup-brain)\.md|checks\/[a-z-]+\.mjs)/g)) named.add(m[1]);
+      for (const m of text.matchAll(/\b((?:checks|reviewers|map|pages|setup-brain|folder|founding)\.md|checks\/[a-z-]+\.mjs)/g)) named.add(m[1]);
     }
     assert.ok(named.has("reviewers.md") && named.has("checks/run.mjs"));
     for (const f of named) assert.ok(existsSync(join(HERMES, "skill", f)), f);

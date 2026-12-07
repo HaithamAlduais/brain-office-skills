@@ -33,5 +33,6 @@ describe("the texts a person copies", () => {
     assert.match(p, /You never write office:sketch/);
     assert.doesNotMatch(p, /<!-- office:sketch/);
     assert.match(p, /Never merge\./);
+    assert.match(p, /Leave out:[^<]*kind:found/, "a founding is no sketch");
   });
 });
