@@ -691,7 +691,7 @@ export async function screensOf(root) {
     shots.push({ ...x, taken: r?.taken ?? null, served: r?.served ?? null, ...(s?.file && since(r?.served)?.has(s.file) ? { stale: true } : {}) });
   }
   // a module's names: the product's own reader's, else brain/screens.json's
-  const moduleNames = Object.fromEntries([...new Set(screens.map((s) => s.module))].map((m) => [m, titleIn(facts.modules?.[m]?.names) ?? addedModules[m] ?? null]));
+  const moduleNames = Object.fromEntries([...new Set(screens.map((s) => s.module))].map((m) => [m, addedModules[m] ?? titleIn(facts.modules?.[m]?.names) ?? null]));
   const covered = coverage({ screens, shots, langs, missed, modules: moduleNames });
   return { files, o, facts, found, screens, langs, notesWrong, taken, shots, covered, moduleNames, addedModules, since };
 }

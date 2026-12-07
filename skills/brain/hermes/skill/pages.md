@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.5.2
+cat "$S/brain-ui/VERSION"                    # must print 0.5.3
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,7 +25,7 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.2
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.3
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.2) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.3) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
@@ -221,7 +221,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 - **`lands`:** the page it is meant to open, when it always goes on to another. Any other page it lands on is not its picture, and is said.
 - **`widths`:** `[390]` for a page only a phone shows (a «More» page the desktop's menu replaces), `[1280]` for one only a desktop shows. Say it only when the code says it.
 - **`waits`:** what only a person can give before it can be taken.
-- **`modules`** is the one key that is no screen: the names of the modules (the first part of a screen's path, or what the screens reader says), by the module's id, in each language. The map's chips, the screens' groups and the structure show them; without one, the words of its id stand there. `check` and `done` count those that lack a name, as a warning: «names: 12 of 12 screens named in each language; 3 of 5 modules».
+- **`modules`** is the one key that is no screen: the names of the modules (the first part of a screen's path, or what the screens reader says), by the module's id, in each language. The map's chips, the screens' groups and the structure show them; a name here wins over the screens reader's; without one, the words of its id stand there. `check` and `done` count those that lack a name, as a warning: «names: 12 of 12 screens named in each language; 3 of 5 modules».
 
 **The language,** in `brain/office.json`: `"languages": ["en", "ar"]`, the first one the product opens in, and how a browser asks for another: `"langCookie": "<the cookie's name>"` or `"langStorage": "<the key in the browser's own storage>"`. Read it from the product's code. Without it only the first language can be taken, and the program says so for every other.
 

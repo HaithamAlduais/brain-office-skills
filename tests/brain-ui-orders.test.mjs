@@ -183,9 +183,11 @@ test("a module has names like a screen's, in brain/screens.json «modules»; one
     // a product with a screen of that very id keeps its facts there too
     put(root, "brain/screens.json", { modules: { names: { en: "Modules", ar: "الوحدات" }, waits: "x", books: { en: "B", ar: "ب" } } });
     assert.deepEqual(screenNotes(root), { notes: { modules: { names: { en: "Modules", ar: "الوحدات" }, waits: "x" } }, modules: { books: { en: "B", ar: "ب" } }, wrong: null });
-    // the product's own reader comes first
-    put(root, "brain/readers/screens.mjs", `export default () => ({ modules: { books: { names: { en: "Reader", ar: "قارئ" } } } });\n`);
-    assert.equal((await build(root)).map.modules.books.names.en, "Reader");
+    // a person's names come first; the product's reader names only what they left unnamed
+    put(root, "brain/readers/screens.mjs", `export default () => ({ modules: { books: { names: { en: "Reader", ar: "قارئ" } }, home: { names: { en: "Start", ar: "البداية" } } } });\n`);
+    const built = (await build(root)).map.modules;
+    assert.equal(built.books.names.en, "B");
+    assert.equal(built.home.names.en, "Start");
   } finally {
     done(root);
   }

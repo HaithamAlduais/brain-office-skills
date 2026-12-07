@@ -546,7 +546,7 @@ gh label list --repo <R> --limit 300 --json name --jq '.[].name' | sort         
 ls .github/ISSUE_TEMPLATE/                                                       # order.yml config.yml
 node brain/start.mjs --dir . | head -3                                           # «This project has a Brain. …»
 test -f brain/memory/state.md && grep -c '<!--' brain/AGENTS.md                     # 0: the state is there, and no HTML comment
-ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.5.2
+ls brain brain-ui; cat brain-ui/VERSION                                          # the files; 0.5.3
 node brain-ui/brain.mjs check                                                    # office/brain: passed, and the two counts
 node brain-ui/brain.mjs done                                                     # «done: …»; «not done» is said as it is, with each gap's reason
 git diff --raw origin/<test>...HEAD | grep -c 120000                             # 0
