@@ -3,6 +3,8 @@
 // line, `Screens touched: books, loans/new` (the ids of brain/map.json; `Screens touched: none` for a change with no
 // screen). It fails when an EARLIER open pull request into the same branch touches one of them: the later one waits, so
 // the two never wait for each other. A sketch changes no screen, so sketches are left out. The master runs it.
+// A wait is no fault: the file it writes says `pending`, which stops no head for good. When the earlier one has landed,
+// run it again on the same head, and its `success` makes the head green.
 //
 //   node <skill folder>/checks/one-change.mjs --repo <owner/name> --pr <n> [--out <results.json>]
 //
@@ -53,8 +55,10 @@ export function main(argv, { gh = ghReal, print = (s) => console.log(s) } = {}) 
   const mine = JSON.parse(gh(["api", `repos/${repo}/pulls/${pr}`, "--jq", "{number, body, ref: .head.ref, base: .base.ref, head: .head.sha}"]));
   const open = gh(["api", "--paginate", `repos/${repo}/pulls?state=open&base=${encodeURIComponent(mine.base)}&per_page=100`, "--jq", ".[] | {number, body, ref: .head.ref, base: .base.ref}"]);
   const r = judge(mine, open.split("\n").filter(Boolean).map((l) => JSON.parse(l)));
-  print(`office/one-change: ${r.state} ${r.words}`);
-  if (out) writeFileSync(out, `${JSON.stringify({ head: mine.head, checks: [{ context: "office/one-change", state: r.state, description: r.words.slice(0, 140) }] }, null, 2)}\n`);
+  // the later of two waits: «pending», never a failure, which no later success on this head could undo
+  const state = r.state === "failed" ? "pending" : r.state;
+  print(`office/one-change: ${state} ${r.words}`);
+  if (out) writeFileSync(out, `${JSON.stringify({ head: mine.head, checks: [{ context: "office/one-change", state, description: r.words.slice(0, 140) }] }, null, 2)}\n`);
   return r.state === "passed" ? 0 : 1;
 }
 

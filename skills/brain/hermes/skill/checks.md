@@ -61,11 +61,11 @@ The program that runs the product's code and the program that holds the key are 
 | `office/secret-scan` | no added line, no commit on the branch and no added file's name holds a secret | **the master before every push** (nothing pushed can be taken back), then the checker at the head | `scan.mjs --diff origin/<test>` before a push; `run.mjs secret-scan` at the head |
 | `office/text-scan` | the pull request's title and text and the commits' messages hold no secret | the master, before it opens the pull request and at the head | `run.mjs text-scan --words title.txt pr.md` |
 | `office/voice` | no added word is one the product never says. It is there only where `brain/voice.md` on the test branch has its list (section 11) | the checker | `run.mjs voice` |
-| `office/one-change` | no earlier open pull request touches a screen this one lists on its line `Screens touched:` | the master, at the head | `one-change.mjs` |
+| `office/one-change` | no earlier open pull request touches a screen this one lists on its line `Screens touched:`. When one does, it is `pending`: a wait, not a fault. Run it again on the same head when that one has landed | the master, at the head | `one-change.mjs` |
 | `office/verdict` | the checker's yes or no on this commit | the master, from the checker's hand-back. Never printed by a command | `post.mjs` |
 
 - **A build** needs each check the product has (and `voice` where it has the list), plus `secret-scan`, `text-scan`, `one-change` and `verdict`.
-- **A sketch's pull request** needs `secret-scan` (and `brain` where the product has the pages), and then `office/verdict` as success with the words «sketch: no build», posted only after you saw that its files are all under `brain/orders/<n>/`.
+- **A sketch's pull request** needs `secret-scan` (and `brain` where the product has the pages; `run.mjs brain secret-scan` then installs nothing, because the Brain's program needs no package), and then `office/verdict` as success with the words «sketch: no build», posted only after you saw that its files are all under `brain/orders/<n>/`.
 - **`Screens touched:`** is a line of the build's pull request, with screen ids from `brain/map.json`: `Screens touched: books, loans/new`, or `Screens touched: none`. The later of two changes on one screen waits for the earlier. Bring it to the person as a question with «wait for #<m>» recommended; when that one has landed, bring the test branch in and check the new head.
 
 ## 4. What a state means
@@ -74,6 +74,7 @@ The program that runs the product's code and the program that holds the key are 
 |---|---|---|
 | `passed` | `success` | it ran to its end at this commit and found nothing |
 | `failed` | `failure` | it ran and found something |
+| `pending` (`one-change` alone) | `pending` | it waits for another change to land. Not green, and no failure: a later `success` on this head makes it green |
 | `blocked` | `error` | **the surroundings stopped it, so it says nothing about the change:** the setup did not finish, a program or a service is not there, a registry or a proxy refused, the time ran out, or its command printed no line for it |
 | nothing | `error`, «it did not run» | a check that did not run is never green (`post.mjs --expect lint,types,unit` posts these) |
 

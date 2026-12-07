@@ -20,8 +20,8 @@ READ FIRST: brain/AGENTS.md; the owner's rulings in brain/decisions; brain/map.j
    - every state: with data, empty, first time, loading, failed, no permission, very long text, right to left;
    - number every change on the picture, and write each as «where exactly · what changes»;
    - a picture of a real screen must BE the real screen: if the test site showed you another page (sign-in, no permission), throw the picture away and say so;
-   - for a change on a screen that is there, begin from the saved page (node brain-ui/brain.mjs snap <issue> <screen id>) and end with node brain-ui/brain.mjs sketch <issue>: mend what it says, and hand back its lines;
-   - list the screens you touch; if an open order already touches one of them, say so and stop;
+   - for a change on a screen that is there, begin from the saved page (node <the Brain program your task names> snap <issue> <screen id>) and end with node <the same program> sketch <issue>: mend what it says, and hand back its lines. No other program in its place: a page saved another way carries no stamp, and is no sketch;
+   - list the screens you touch; if an open order already touches one of them, say so and stop, unless your task names it on its line «Together: #a, #b»: those are sketched side by side on purpose, so draw yours on today's screen and name the other in sketch.md;
    - one version; two or three (brain/orders/<issue>/v1/, v2/, v3/) only when the order leaves a real choice of look or flow, each with one line on how it differs.
 
 5. THE THREE LISTS. Under «## Checks»: who may do it · what must be refused · what must stay as it was. Each line as given / when / then, in plain words a person can accept. These become the tests.

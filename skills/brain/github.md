@@ -205,6 +205,8 @@ git push -u origin sketch/<n>-<short>
 gh api repos/<R>/pulls -F title=@title.txt -F body=@pr.md -f head=sketch/<n>-<short> -f base=<test> -F draft=true --jq .number
 ```
 
+- **Before the eyes,** run the Brain program on it (`node <the program> sketch <n>`; `pages.md`, 5.10): a line it prints goes back to the sketcher, and its last line goes into the eyes' task. «No gaps» is never given over a folder it refused.
+
 - The pull request's body holds `Refs #<n>` and says what it adds. Then link it: 3.8.
 - A person who brings a sketch of their own, or wants to draw it with you: 3.16.
 - **Fresh eyes** read the branch, in a new context each time. Gaps go back to the sketcher, never to the person first: a new round, `round=2`, the same folder, and new eyes. Three reads at most. Then it lands with the gaps that are left, and the person decides.
@@ -228,6 +230,7 @@ Pictures (by commit, never by branch): https://github.com/<R>/blob/<sketch commi
 v1 · <one line: what this version draws>
 Checks — who may do it: … · what must be refused: … · what must stay: …
 Questions: none (or the numbered questions, each with its recommended answer)
+Still open, not holding the sketch: none (or each, with its recommended answer: what the order leaves open and the person may settle at the accept)
 Gaps left: none (or the last read's, each with its severity)
 ```
 
@@ -446,7 +449,7 @@ Where no check runs on GitHub, «checks are green» means:
 
 Every pull request the office opens shows on its order, and the order shows it. Use the API: it works where `gh pr edit` fails on some `gh` versions. `<pr>` is the pull request's number, which is also its issue number.
 
-1. **The Brain link, both ways.** The body names the order's Brain link, `<test site>/brain/orders/<n>` (or the folder `brain/orders/<n>/` where no test site exists), and the order's `brain/orders/<n>/pulls.json` names the pull request: `[{"n": <pr>, "kind": "sketch|build|fix"}]`. Write its line in one commit right after the pull request is opened, because only then has it a number, and **before its check.** Nothing more goes in: a commit cannot name itself, so a `head` there is always one behind, and a `state` is old after the merge. GitHub answers both. Never push to a checked branch to mend this file.
+1. **The Brain link, both ways.** The body names the order's Brain link, `<test site>/brain/orders/<n>` (or the folder `brain/orders/<n>/` where no test site exists), and the order's `brain/orders/<n>/pulls.json` names the pull request: `[{"n": <pr>, "kind": "sketch|build|fix"}]`. Write its line in one commit right after the pull request is opened, because only then has it a number, and **before its check.** That commit carries what you write then anyway, so it costs no push of its own: for a sketch the stage `ready` before it lands (3.5 C), for a build the stage `on-test`. Nothing more goes in: a commit cannot name itself, so a `head` there is always one behind, and a `state` is old after the merge. GitHub answers both. Never push to a checked branch to mend this file.
 2. **The link to the issue.** The body holds `Refs #<n>` for a sketch, `Closes #<n>` for a build or a fix, so GitHub's «Development» panel on the order shows it, and a build's merge closes the order. Read it back: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<name>"){issue(number:<n>){closedByPullRequestsReferences(first:5){nodes{number}}}}}'` lists a build's pull request; a sketch's shows in the order's timeline.
 3. **The labels:** `gh api repos/<R>/issues/<pr>/labels -f 'labels[]=office' -f 'labels[]=kind:<kind>'`.
 4. **The milestone**, when the order has one: read its number with `gh api repos/<R>/issues/<n> --jq .milestone.number`, then `gh api -X PATCH repos/<R>/issues/<pr> -F milestone=<number>`.

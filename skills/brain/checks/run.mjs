@@ -234,10 +234,17 @@ export function judge(run, name, { shared = false, minutes = 30 } = {}) {
   return { state: "failed", words: failing.size ? `${failing.size} failing: ${few([...failing.keys()])}` : `its command ended with ${run.code}`, failing };
 }
 
+/** Does any of these checks need the setup? The Brain's own program needs no package, so a sketch's checks install
+ *  nothing: `office/brain` by `node brain-ui/brain.mjs check` alone runs at once. */
+export function needsSetup(names, conf) {
+  return names.some((n) => !(n === "brain" && /^node +brain-ui\/brain\.mjs +check(?: +--strict)?$/.test(String(conf.checks[n]).trim())));
+}
+
 async function productChecks(dir, names, conf, { minutes, setup, print }) {
   const cwd = join(dir, conf.folder);
   const results = new Map();
-  if (setup && conf.setup) {
+  if (setup && conf.setup && !needsSetup(names, conf)) print(`\n━━━ setup: left out, because ${names.join(", ")} needs no package ━━━`);
+  else if (setup && conf.setup) {
     print(`\n━━━ setup: ${conf.setup} ━━━`);
     const r = await command(conf.setup, { cwd, minutes, print });
     if (r.code !== 0 || r.stopped) {
