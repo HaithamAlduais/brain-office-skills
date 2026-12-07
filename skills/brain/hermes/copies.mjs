@@ -17,7 +17,7 @@ const text = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 export function copies(skill = join(HERE, "..")) {
   const checks = readdirSync(join(skill, "checks")).filter((f) => f.endsWith(".mjs")).sort();
   return { "order.mjs": "clerk/order.mjs",
-    ...Object.fromEntries(["checks.md", "reviewers.md", "map.md", "setup-brain.md", "pages.md", ...checks.map((f) => `checks/${f}`), "hermes/checks.mjs"].map((f) => [`skill/${f}`, f])) };
+    ...Object.fromEntries(["checks.md", "reviewers.md", "map.md", "setup-brain.md", "folder.md", "founding.md", "pages.md", ...checks.map((f) => `checks/${f}`), "hermes/checks.mjs"].map((f) => [`skill/${f}`, f])) };
 }
 /** What is in skill/, as paths from this folder. */
 function there(dir = "skill") {

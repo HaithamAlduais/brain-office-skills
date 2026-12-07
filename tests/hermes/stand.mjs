@@ -67,7 +67,16 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
     issue: (n) => read(paths.world).repos[REPO].issues[n],
     pull: (n) => read(paths.world).repos[REPO].pulls[n],
     pulls: () => Object.values(read(paths.world).repos[REPO].pulls),
-    statuses: (sha) => read(paths.world).repos[REPO].statuses[sha] ?? {},
+    statuses: (sha) => read(paths.world).repos[REPO].statuses[o.pushed(sha)] ?? {},
+    /** The head the office pushed for a builder's commit: its own last commit, where the order stands, on top of it; else the
+     *  commit itself. */
+    pushed(sha) {
+      for (const line of git(origin, "log", "--all", "--format=%H %P").split("\n")) {
+        const [own, ...parents] = line.split(" ");
+        if (parents.length === 1 && parents[0] === sha && git(origin, "diff", "--name-only", sha, own).split("\n").every((f) => /^brain\/orders\/\d+\/(order|pulls)\.json$/.test(f))) return own;
+      }
+      return sha;
+    },
     tasks: () => read(paths.board).tasks,
     /** The newest live task of a title, with the branch its body names (Hermes takes `--branch` for worktree tasks only). */
     task: (prefix) => {
@@ -107,6 +116,8 @@ export function office({ issues = [], repoExtra = {}, settingsExtra = {}, people
     complete(id, summary, metadata) {
       // a builder's text names the screens it touches, as its role asks; a test about that line writes it itself
       if (metadata?.prBody !== undefined && !/^Screens touched:/m.test(metadata.prBody) && !metadata.noScreens) metadata = { ...metadata, prBody: `${metadata.prBody}\n\nScreens touched: none` };
+      // a checker names the head its task gave it: where a test says the builder's commit, the office's on top of it
+      if (metadata?.verdict && metadata.head) metadata = { ...metadata, head: o.pushed(metadata.head) };
       change(paths.board, (b) => {
         const t = b.tasks.find((x) => x.id === id);
         Object.assign(t, { status: "done", latest_summary: summary });

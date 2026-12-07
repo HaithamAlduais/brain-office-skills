@@ -119,7 +119,7 @@ describe("the office's dispatcher", () => {
       assert.deepEqual(markersOf(issue), ["<!-- office:sketch round=1 -->"]);
       const c = issue.comments[0].body;
       assert.match(c, /^The Brain link: https:\/\/trial\.example\.test\/brain\/orders\/7$/m);
-      assert.match(c, new RegExp(`!\\[the sketch\\]\\(https://github\\.com/${REPO}/blob/test/brain/orders/7/list\\.with-data\\.after\\.390\\.en\\.png\\?raw=true\\)`));
+      assert.match(c, new RegExp(`!\\[the sketch\\]\\(https://github\\.com/${REPO}/blob/${git(o.origin, "rev-parse", "test")}/brain/orders/7/list\\.with-data\\.after\\.390\\.en\\.png\\?raw=true\\)`));
       assert.match(c, /^> - given a member, when they come back, then the filter is still there$/m);
       assert.match(c, /^Still yours: no gaps$/m);
       o.pass();
@@ -189,7 +189,7 @@ describe("the office's dispatcher", () => {
     }
   });
 
-  it("the fresh eyes' gaps hold the sketch back as `office:questions`; «wrong:» on a ready sketch starts the next round; sent back twice, the order goes to review", () => {
+  it("fresh eyes that name neither «no gaps» nor a gap hold the sketch back as `office:questions`; «wrong:» on a ready sketch starts the next round; sent back twice, the order goes to review", () => {
     const o = office();
     try {
       o.add(7);
@@ -198,9 +198,9 @@ describe("the office's dispatcher", () => {
       o.commit(o.folderOf(s1), SKETCH(7));
       o.complete(s1.id, "x", { branch: s1.branch, pictures: PICS(7), gaps: "no gaps" });
       o.pass();
-      o.complete(o.task(`[office ${REPO}#7 eyes 1]`).id, "", { gaps: ["the phone width is missing"] });
+      o.complete(o.task(`[office ${REPO}#7 eyes 1]`).id, "", {});
       o.pass();
-      assert.match(o.issue(7).comments[0].body, /^<!-- office:questions round=1 -->\nThe fresh eyes found gaps in the sketch \(round 1\), so it is not shown as ready:\n\n1\. the phone width is missing/);
+      assert.match(o.issue(7).comments[0].body, /^<!-- office:questions round=1 -->\nThe fresh eyes named neither «no gaps» nor a gap \(round 1\), so the sketch is not shown as ready\./);
       assert.equal(o.pulls().length, 0);
       o.say(7, "add the phone");
       o.pass();
@@ -239,14 +239,15 @@ describe("the office's dispatcher", () => {
       o.complete(b.id, "built", { branch: b.branch, head, prTitle: "The list keeps its filter", prBody: "what was built" });
       o.pass();
       const pr = o.pulls().find((p) => p.headRef === b.branch);
-      assert.deepEqual([pr.base, pr.head, pr.merged], ["test", head, false]);
+      assert.deepEqual([pr.base, pr.head, pr.merged], ["test", o.pushed(head), false]);
+      assert.notEqual(pr.head, head, "on top of it, where the order stands");
       assert.match(pr.body, /^what was built\n\nScreens touched: none\n\nOrder: #7 · built by the office/);
       assert.ok(markersOf(o.issue(7)).includes("<!-- office:build round=1 -->"));
       const c = o.task(`[office ${REPO}#7 check 1]`);
       assert.deepEqual([c.assignee, c.parents, c.maxRuntime], ["checker", [b.id], "1h"]);
       const cdir = o.folderOf(c);
       assert.notEqual(cdir, bdir, "never the builder's folder");
-      assert.equal(git(join(cdir, "head"), "rev-parse", "HEAD"), head);
+      assert.equal(git(join(cdir, "head"), "rev-parse", "HEAD"), pr.head);
       assert.equal(readFileSync(join(cdir, "base", "AGENTS.md"), "utf8"), "the test branch's own instructions\n");
       assert.equal(git(join(cdir, "head"), "status", "--porcelain"), "", "the base's copies are beside the change, never in it");
       assert.equal(c.created_by, "office-dispatch");
@@ -292,8 +293,8 @@ describe("the office's dispatcher", () => {
       const h2 = o.commit(o.folderOf(b2), { "src/a.js": "2\n" });
       o.complete(b2.id, "mended", { branch: b2.branch, head: h2, prTitle: "t", prBody: "b" });
       o.pass();
-      assert.equal(o.pulls().length, 2, "the sketch's and the build's: one pull request for the build, pushed to again");
-      assert.equal(o.pulls().find((p) => p.headRef === b1.branch).head, h2);
+      assert.deepEqual(o.pulls().map((p) => p.headRef.split("/")[0]), ["sketch", "record", "build"], "the sketch's, the accept's and the build's: one pull request for the build, pushed to again");
+      assert.equal(o.pulls().find((p) => p.headRef === b1.branch).head, o.pushed(h2));
       o.complete(o.task(`[office ${REPO}#7 check 2]`).id, "no", { head: h2, checks: [{ context: "office/unit", state: "passed" }], verdict: "no", findings: "still lost" });
       o.pass();
       o.pass();
@@ -328,7 +329,7 @@ describe("the office's dispatcher", () => {
       o.pass();
       o.complete(o.task(`[office ${REPO}#${n} check 1]`).id, "yes", { head, checks: [{ context: "office/unit", state: "passed" }], verdict: "yes", findings: "" });
       o.pass();
-      return { head, pr: o.pulls().find((p) => p.headRef === b.branch) };
+      return { head: o.pushed(head), pr: o.pulls().find((p) => p.headRef === b.branch) };
     };
     let o = office();
     try {
@@ -412,7 +413,7 @@ describe("the office's dispatcher", () => {
       o.pass();
       o.complete(o.task(`[office ${REPO}#${n} check 1]`).id, verdict, { head, checks: [{ context: "office/unit", state: "passed" }], verdict, findings: "" });
       o.pass();
-      return { head, b, pr: o.pulls().find((x) => x.headRef === b.branch) };
+      return { head: o.pushed(head), b, pr: o.pulls().find((x) => x.headRef === b.branch) };
     };
     let o = office();
     try {
@@ -537,9 +538,10 @@ describe("the office's dispatcher", () => {
       o.stage(7, "accepted");
       o.pass();
       const b = o.task(`[office ${REPO}#7 build 1]`);
-      const h = o.commit(o.folderOf(b), { "src/a.js": "1\n" });
-      o.complete(b.id, "built", { branch: b.branch, head: h, prTitle: "t", prBody: "b" });
+      const own = o.commit(o.folderOf(b), { "src/a.js": "1\n" });
+      o.complete(b.id, "built", { branch: b.branch, head: own, prTitle: "t", prBody: "b" });
       o.pass();
+      const h = o.pushed(own);
       const c = o.task(`[office ${REPO}#7 check 1]`);
       const late = o.pushOnOrigin(b.branch, { "src/a.js": "late\n" });
       git(o.origin, "update-ref", `refs/heads/${b.branch}`, h);  // kept aside: the branch moves to it between the office's two reads
