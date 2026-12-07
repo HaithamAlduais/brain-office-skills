@@ -16,7 +16,7 @@ The bundle ships beside this file: the folder `brain-ui/` next to this `SKILL.md
 
 ```sh
 S=<the folder this SKILL.md is in>          # for example .claude/skills/brain or .agents/skills/brain
-cat "$S/brain-ui/VERSION"                    # must print 0.5.3
+cat "$S/brain-ui/VERSION"                    # must print 0.5.4
 mkdir -p brain-ui && cp "$S"/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -25,7 +25,7 @@ If this file was read without its folder, take the bundle from the public reposi
 ```sh
 B=$(mktemp -d)
 git clone --depth 1 https://github.com/HaithamAlduais/brain-office-skills.git "$B"
-cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.3
+cat "$B/skills/brain/brain-ui/VERSION"       # must print 0.5.4
 mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.css,words.json,brain.mjs,VERSION} brain-ui/
 ```
 
@@ -34,7 +34,7 @@ mkdir -p brain-ui && cp "$B"/skills/brain/brain-ui/{index.html,brain.js,brain.cs
 - **When the session can reach neither** (no network, no access: `git clone` fails or asks for a sign-in):
   1. Say so plainly.
   2. Lay down everything else: Steps 3 and 4, the routes (5.3), the build lines.
-  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.3) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
+  3. Leave `brain-ui/` out, and write in the pull request: «The bundle is missing: take brain-ui/ (0.5.4) from https://github.com/HaithamAlduais/brain-office-skills, folder skills/brain/brain-ui, before /brain can serve.»
   4. **Never write a bundle from memory.** Until it is there, `/brain` answers «Not found», and the map is not made. The same holds for the routes' templates: without `routes/`, write no route.
 
 ### 5.2 The pages' data, and the map
@@ -217,6 +217,7 @@ node "$S/routes/lay.mjs" --kit "@/components" # when the product's pages import 
 - **`names`:** what the person calls the screen, in each language the product speaks.
 - **`sample`:** a value for each parameter of its path (`/books/[id]`), from a **made-up record of the test site**. A value that opens something by itself (a signed link, an invitation) is never written here: the sign-in reader gives it at run time (`samples`, below), and no record or line holds it.
 - **`sampleFor`:** the same, for a role that cannot see that record: `{ "librarian": { "id": "another-made-up-book" } }`. Look at each role's picture once: «not found» is a picture of the wrong record. A name that is no parameter of the path goes into the address's query (`/guide?library=…`).
+- **`as`:** for a role, which made-up person of the sign-in reader shows this screen, when the usual one cannot: `{ "member": "new-member" }` for a page only a member who has not begun sees. The reader's sign-in gets it as its fourth argument; such a person is the test sign-in's alone, never one that can sign in on the live site.
 - **`states`:** a tab or a dialog worth its own picture. `query` opens it by the address; `press` presses the button with exactly these words. A state with neither is only listed.
 - **`lands`:** the page it is meant to open, when it always goes on to another. Any other page it lands on is not its picture, and is said.
 - **`widths`:** `[390]` for a page only a phone shows (a «More» page the desktop's menu replaces), `[1280]` for one only a desktop shows. Say it only when the code says it.
@@ -240,7 +241,7 @@ export const madeUp = {
 };
 export const format = "jpeg"; // or "png"
 /** Signs this browser in as a role on the test site. «public» stays signed out. */
-export default async function signIn(context, base, role) {
+export default async function signIn(context, base, role, person) {
   if (role === "public") return;
   const page = await context.newPage();
   // the test sign-in's value is read here by its NAME (process.env.<NAME>), never written in this file

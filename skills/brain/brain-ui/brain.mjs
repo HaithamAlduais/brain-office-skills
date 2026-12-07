@@ -389,7 +389,7 @@ export const ORDER_STAGES = ["proposed", "not-ready", "ready", "needs-human", "a
  *  parameters, its states, the page it is meant to land on, and why no picture of it can be taken yet. Its one other key,
  *  «modules», holds the modules' names, by the module's id. (A product with a screen of the id «modules» keeps that
  *  screen's own facts there too: they are told apart by their names.) */
-const SCREEN_KEYS = new Set(["names", "sample", "sampleFor", "states", "lands", "waits", "widths"]);
+const SCREEN_KEYS = new Set(["names", "sample", "sampleFor", "as", "states", "lands", "waits", "widths"]);
 export function screenNotes(root) {
   const file = join(root, "brain", "screens.json");
   const text = read(file);
@@ -666,6 +666,8 @@ export async function screensOf(root) {
       states: [...(f.states ?? []), ...(Array.isArray(more.states) ? more.states : [])],
       sample: f.sample ?? more.sample ?? null,
       ...((f.sampleFor ?? more.sampleFor) ? { sampleFor: f.sampleFor ?? more.sampleFor } : {}),
+      // for a role, the made-up person of the sign-in reader to show it as (a company that has not answered yet)
+      ...((f.as ?? more.as) ? { as: f.as ?? more.as } : {}),
       // the page it is meant to open (a screen that always goes on to another), and what a picture of it waits for
       lands: f.lands ?? more.lands ?? null,
       waits: titleIn(f.waits ?? more.waits),
@@ -1249,7 +1251,7 @@ async function signInOf(root) {
 
 /** A browser signed in as a role, at a width, asked for a language: its context is made by `open`, so that it can be
  *  closed when a step of it fails. */
-async function readyContext(context, { how, base, role, lang, cookie, storage }) {
+async function readyContext(context, { how, base, role, lang, cookie, storage, person = null }) {
   await how.prepare?.(context, base);
   if (cookie) await context.addCookies([{ name: cookie, value: lang, url: base }]);
   if (storage)
@@ -1260,7 +1262,7 @@ async function readyContext(context, { how, base, role, lang, cookie, storage })
         // a browser that keeps nothing stays in the first language: said by the page's direction
       }
     }, [storage, lang]);
-  await (how.default ?? (async () => {}))(context, base, role);
+  await (how.default ?? (async () => {}))(context, base, role, person);
 }
 
 /** The page must really be in the language it was asked for: its direction says so. */
@@ -1328,8 +1330,9 @@ export async function shots(root, { only = [], site = null, missing = false, sta
       else if (slot.role === "no-role" && !how.noRole) miss(slot, { code: "failed", say: "the sign-in reader gives no person without a role" }, "the sign-in reader gives no person without a role");
       else if (slot.lang !== langs[0] && !cookie && !storage) miss(slot, { code: "failed", say: `the product cannot be asked for «${slot.lang}»: name its langCookie or langStorage in brain/office.json` }, `the product cannot be asked for «${slot.lang}»: name its langCookie or langStorage in brain/office.json`);
       else {
-        const key = `${slot.role}.${slot.width}.${slot.lang}`;
-        if (!groups.has(key)) groups.set(key, { role: slot.role, width: slot.width, lang: slot.lang, screens: [] });
+        const person = s.as?.[slot.role] ?? null;
+        const key = `${slot.role}.${person ?? ""}.${slot.width}.${slot.lang}`;
+        if (!groups.has(key)) groups.set(key, { role: slot.role, person, width: slot.width, lang: slot.lang, screens: [] });
         groups.get(key).screens.push({ s, slot, sample, path: s.path.replace(/\[\[?(?:\.\.\.)?([^\]]+)\]\]?/g, (_, k) => encodeURIComponent(sample[k])) });
       }
     }
@@ -1356,7 +1359,7 @@ export async function shots(root, { only = [], site = null, missing = false, sta
       const context = await browser.newContext({ viewport: SIZES[g.width], deviceScaleFactor: 1 });
       try {
         await within(limit, (async () => {
-        await readyContext(context, { how, base, role: g.role, lang: g.lang, cookie, storage });
+        await readyContext(context, { how, base, role: g.role, person: g.person, lang: g.lang, cookie, storage });
         // the samples only a signed-in person can find (an id the test database made): used, and never recorded
         const found = how.findSamples ? ((await how.findSamples(context, base, g.role)) ?? {}) : {};
         for (const v of Object.values(found).flatMap((x) => Object.values(x ?? {}))) held.push(String(v));

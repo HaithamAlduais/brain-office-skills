@@ -480,3 +480,18 @@ test("a browser that never answers is closed, and what is left is asked of a new
     done(root);
   }
 });
+
+test("a screen shown as another made-up person of the same role is signed in as that person, in a group of its own", async () => {
+  const root = library();
+  standIn(root);
+  try {
+    put(root, "brain/readers/signin.mjs", "export default async (context, base, role, person) => { context.role = role; (globalThis.__signed ??= []).push(role + ':' + (person ?? '')); }; export const madeUp = { words: ['words.ts'], data: [] };\n");
+    put(root, "brain/screens.json", { books: { as: { member: "new-member" } } });
+    globalThis.__signed = [];
+    await shots(root, { only: ["books", "home"], site: "http://library.test" });
+    assert.ok(globalThis.__signed.includes("member:new-member"), globalThis.__signed.join(" "));
+    assert.ok(globalThis.__signed.some((x) => !x.endsWith(":new-member")), "the other screens as their usual person");
+  } finally {
+    done(root);
+  }
+});
