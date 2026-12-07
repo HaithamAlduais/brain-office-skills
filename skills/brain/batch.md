@@ -33,7 +33,10 @@ A build is in when all four hold:
 1. it is an order's, and `--read` says green at the head it has now;
 2. the checker's yes names that head, and no `office:change` of the person's is newer than that check;
 3. nothing in it is the person's to decide (SKILL.md, 4: an existing test changed or deleted, a database change, money, permissions, deleting data), **or** they said yes to exactly that, for this head;
-4. no order it is «blocked by» is open.
+4. no order it is «blocked by» is open;
+5. it touches no guarded path (`gates.md`, 3). Such a build is the owner's to merge by hand, alone: land it before the batch's trial or after it, and make the trial on the test branch as it is then.
+
+**One build for each screen.** `office/one-change` is `pending` on the later of two open builds that list one screen (`checks.md`, 3), so `--read` is not green and it stays out by itself. Tell the person: «#15 waits for #14: both change `loans`.» When the batch has landed, run `one-change.mjs` on its head again: it is `success`, and the build lands after the batch, alone (`gates.md`, 5 brings the test branch in), or in the next batch.
 
 At most eight, in the clerk's order. List the others for the person with what each waits for.
 

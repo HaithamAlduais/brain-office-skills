@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { command, compare, failingNames, grew, guess, judge, lineFor, main, onlyAdds, parse, settings } from "../skills/brain/checks/run.mjs";
+import { command, compare, failingNames, grew, guess, judge, lineFor, main, needsSetup, onlyAdds, parse, settings } from "../skills/brain/checks/run.mjs";
 import { main as post, read, statusesFor } from "../skills/brain/checks/post.mjs";
 import { judge as oneChange, main as oneChangeMain, screensOf } from "../skills/brain/checks/one-change.mjs";
 
@@ -124,6 +124,18 @@ test("run: blocked is not failed: a setup that ends badly, a program that is not
   const never = await command("node -e \"setInterval(()=>{},1000)\"", { cwd: p.repo, minutes: 0.02 });
   assert.equal(never.stopped, true);
   assert.equal(judge(never, "unit", { minutes: 0.02 }).state, "blocked");
+});
+
+test("run: a sketch's checks install nothing: office/brain alone runs without the setup, and with another check the setup runs", async (t) => {
+  const p = product(t,
+    { "brain/checks.json": { setup: "node setup.mjs", checks: { unit: "node unit.mjs", brain: "node brain-ui/brain.mjs check" } }, "setup.mjs": "process.exitCode = 1;", "unit.mjs": say("fine"), "brain-ui/brain.mjs": say("office/brain: passed the map is the code's") },
+    { "brain/orders/12/sketch.md": "# Renew a book\n" });
+  const brain = await run(p.repo, "brain", "--base", "origin/test");
+  assert.equal(brain.of["office/brain"].state, "passed", brain.said);
+  assert.match(brain.said, /setup: left out/);
+  const both = await run(p.repo, "brain", "unit", "--base", "origin/test");
+  assert.equal(both.of["office/unit"].state, "blocked", "the setup ran, and its failure blocks what needs it");
+  assert.equal(needsSetup(["brain"], { checks: { brain: "node brain-ui/brain.mjs check && npm test" } }), true, "a command that does more is not the program alone");
 });
 
 test("run: one command for two checks prints a line for each; the one with no line did not run", () => {
@@ -279,5 +291,13 @@ test("one-change: the command writes what post.mjs takes", (t) => {
   const gh = (args) => (args[1] === "--paginate" ? `${JSON.stringify(pr(5, "Screens touched: books"))}\n` : JSON.stringify({ ...pr(9, "Screens touched: books"), head: HEAD }));
   assert.equal(oneChangeMain(["--repo", "o/r", "--pr", "9", "--out", out], { gh, print: () => {} }), 1);
   const s = statusesFor([{ name: out, result: JSON.parse(readFileSync(out, "utf8")) }], { head: HEAD });
-  assert.deepEqual(s.map((x) => [x.context, x.state]), [["office/one-change", "failure"]]);
+  assert.deepEqual(s.map((x) => [x.context, x.state]), [["office/one-change", "pending"]]);
+});
+
+test("one-change: a wait stops no head for good: once the earlier change has landed, the same head goes green", () => {
+  const one = (state, at) => ({ context: "office/one-change", state, created_at: at });
+  const rest = [{ context: "office/unit", state: "success" }, { context: "office/verdict", state: "success" }];
+  assert.equal(read({ statuses: [one("pending", "1"), ...rest], runs: [] }).code, 1, "it waits");
+  assert.equal(read({ statuses: [one("pending", "1"), one("success", "2"), ...rest], runs: [] }).code, 0, "and then it is green");
+  assert.equal(read({ statuses: [one("failure", "1"), one("success", "2"), ...rest], runs: [] }).code, 1, "where a failure never is");
 });

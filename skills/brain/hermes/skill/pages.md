@@ -273,7 +273,7 @@ node brain-ui/brain.mjs done                       # the count, each gap with it
   npm install --prefix "$P" playwright && "$P/node_modules/.bin/playwright" install chromium
   NODE_PATH="$P/node_modules" node brain-ui/brain.mjs shots --site
   ```
-  It is a download of some hundred megabytes: say so first. In Git Bash on Windows write the folder as `C:/…`, because Node does not read `/c/…`. The product's own copy is used first where there is one.
+  It is a download of some hundred megabytes: say so first. In Git Bash on Windows write the folder as `C:/…`, because Node does not read `/c/…`; and an argument that begins with `/` (`/brain/orders/12`) is turned into a Windows path before the program sees it: put `MSYS_NO_PATHCONV=1` before the command. The product's own copy is used first where there is one.
 - **A picture is old** when its screen's own file changed since the commit it was taken at. Its tile and its page say «the screen changed since», and `done` names them, as a warning. A change in a part the screen imports is not seen by this: take the pictures of what an order touched, whatever the count says.
 - **Look at the pictures before you commit them:** no real person's name, figure or face may be left uncovered.
 - **Where each file goes, in one pull request for a landing, never one for each:** `brain/shots/` (with `missed.json`: the map reads each tile's reason there), `brain/screens.json` and the orders' stages go with the landing's other records (`github.md`, 3.5 H, 5). `brain/readers/signin.mjs` is code, so it is no record: it comes with the setup, or with the build that first needs it.
@@ -424,6 +424,8 @@ Reason: every `sketch.tsx` in `brain/orders/` is compiled with the product. One 
 ### 5.11 Taking a newer bundle
 
 When `brain-ui/VERSION` in the product is older than the one beside this file. It is one pull request and no order: no person's wish is in it, and nothing of the product changes.
+
+**Until it has landed, run the skill's own program** for what the old one lacks (`snap`, `sketch`), from the product's root: `node "$S/brain-ui/brain.mjs" sketch 12`. It reads the product's files as its own copy would, and changes nothing outside the order's folder. A sketcher's task names that path (`roles.md`, 2.2). Never another program in its place: a page saved another way carries no stamp, and `sketch` refuses it.
 
 1. **The branch** `b/brain-ui-<new version>`, cut from a fresh `origin/<test>`. It holds only what programs write:
    ```sh

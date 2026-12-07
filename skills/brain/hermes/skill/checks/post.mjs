@@ -18,7 +18,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { clean } from "./clean.mjs";
 
-const STATE = { passed: "success", success: "success", failed: "failure", failure: "failure", blocked: "error", error: "error" };
+const STATE = { passed: "success", success: "success", failed: "failure", failure: "failure", blocked: "error", error: "error", pending: "pending" };
 const CONTEXT = /^office\/[a-z0-9][a-z0-9-]{0,29}$/;
 
 /** The statuses to post for these results on `head`: [{ context, state, description }]. Throws on what may not be posted. */
@@ -33,7 +33,7 @@ export function statusesFor(files, { head, expect = [] }) {
       if (context === "office/verdict") throw new Error(`${name}: the verdict is the field "verdict", never a check`);
       const state = STATE[String(c.state).toLowerCase()] ?? "error";
       // two files that speak of one check: the worse one stands
-      const worse = { success: 0, error: 1, failure: 2 };
+      const worse = { success: 0, pending: 0.5, error: 1, failure: 2 };
       if (out.has(context) && worse[out.get(context).state] >= worse[state]) continue;
       out.set(context, { context, state, description: short(c.description || c.state || "no word") });
     }

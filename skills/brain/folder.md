@@ -74,7 +74,7 @@ curl -s "http://localhost:$PORT/brain/version.json"         # its sha is the com
 - Where each command runs in a shell of its own, write the port down once and put the number in each.
 - **Never stop a program you did not start** to free its port. Take another port.
 - **A product that only works on one port** (an outside sign-in that returns to a fixed address): say it, name the program that holds the port, and ask the person.
-- `testSite` in `brain/office.json` stays empty, and no `localhost` address goes into a file, a comment or a sketch's link. The comment on an order then links the pictures by their commit, and says «/brain/orders/<n> on the product started here». Give the person the address in the chat, with «it works while this session runs», and stop the program at the end of the sitting.
+- `testSite` in `brain/office.json` stays empty, and no `localhost` address goes into a file, a comment or a sketch's link. The comment on an order then links the pictures by their commit, and says «/brain/orders/<n> on the product started here». A program you started dies when your turn ends, and you end your turn each time you wait for the person: **never send an address that will not answer.** Send the pictures, linked by their commit, and the two commands that start it on their machine (the build, and the start with a free port, as above). Stop the program before you end the turn.
 - The stand-in proves the code. It does not prove the hosting: say so each time.
 
 ## 4. Memory, decisions and words
